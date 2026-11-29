@@ -19,7 +19,7 @@ const GeoLayout ssl_geo_0007CC[] = {
                GEO_DISPLAY_LIST(LAYER_ALPHA, sslArea2_ssl_seg7_dl_0701EE80_mesh_layer_4_with_revert),
                GEO_DISPLAY_LIST(LAYER_TRANSPARENT, sslArea2_ssl_seg7_dl_0701EE80_mesh_layer_5_with_revert),
                GEO_SCENE_LIGHT(LIGHT_TYPE_VANILLA_STYLE, 255, 255, 255, 0, 270, 0x2C),    
-               GEO_SCENE_LIGHT(LIGHT_TYPE_CAMERA, 255, 255, 100, 1, 25, 20),
+               GEO_SCENE_LIGHT(LIGHT_TYPE_CAMERA, 255, 255, 100, 1, 50, 20),
                GEO_SCENE_LIGHT(LIGHT_TYPE_AMBIENT, 75, 50, 25, 1, 0, 8),
                GEO_RENDER_OBJ(),
                GEO_ASM(ENVFX_MODE_NONE,                   geo_envfx_main),

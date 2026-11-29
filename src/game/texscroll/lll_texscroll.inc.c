@@ -3,5 +3,5 @@
 #include "levels/lll/LLLArea2/texscroll.inc.c"
 void scroll_textures_lll() {
 	scroll_lll_level_geo_LLLArea1();
-	scroll_lll_level_geo_LLLArea2();
+		scroll_lll_level_geo_LLLArea2();
 }

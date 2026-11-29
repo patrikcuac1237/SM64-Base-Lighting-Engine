@@ -2398,7 +2398,7 @@ Gfx *geo_apply_primitive_color(s32 callContext, struct GraphNode *node, UNUSED v
             gDPSetPrimColor(displayListHead++, 0, 0, 0, 0, 255, generatedNode->parameter == 1 ? 255 : 127);
         } else if (objectGraphNode->oAnimState == 3)
         {
-            gDPSetPrimColor(displayListHead++, 0, 0, 255, 148, 8, generatedNode->parameter == 1 ? 255 : 127);
+            gDPSetPrimColor(displayListHead++, 0, 0, 255, 189, 16, generatedNode->parameter == 1 ? 255 : 127);
         }
         gSPEndDisplayList(displayListHead);
     }

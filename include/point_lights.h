@@ -44,6 +44,8 @@ struct SceneLight {
     s16 maxZ;
     u8 bLerp;
     u8 isActive;
+    f32 lastPos[3];     // Posición en el frame anterior
+    u8 isDirty;         // Bandera: ¿Se movió este frame?
 };
 
 extern int gPointLightCompatibilityMode;

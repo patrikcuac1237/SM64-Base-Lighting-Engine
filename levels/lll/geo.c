@@ -35,4 +35,3 @@
 #include "levels/lll/LLLArea1/geo.inc.c"
 #include "lll_skybox/geo.inc.c"
 #include "LLLArea2/geo.inc.c"
-#include "dark_skybox/geo.inc.c"

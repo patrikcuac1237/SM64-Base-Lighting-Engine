@@ -36,6 +36,7 @@ const GeoLayout jrb_geo_000A18[] = {
                GEO_ASM(0, geo_exec_jrb_dark_area_alphas),
                GEO_RENDER_OBJ(),
                GEO_ASM(ENVFX_JETSTREAM_BUBBLES, geo_envfx_main),
+               GEO_SCENE_LIGHT(LIGHT_TYPE_CAMERA,0,0,0,0,0,0),
                GEO_BRANCH(0, jrb_skyboxes),
             GEO_CLOSE_NODE(),
          GEO_CLOSE_NODE(),

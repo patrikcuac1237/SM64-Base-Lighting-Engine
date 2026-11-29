@@ -10,10 +10,6 @@
 
 #include "make_const_nonconst.h"
 #include "levels/ddd/texture.inc.c"
-#include "levels/ddd/areas/1/1/model.inc.c"
-#include "levels/ddd/areas/1/2/model.inc.c"
-#include "levels/ddd/areas/1/3/model.inc.c"
-#include "levels/ddd/areas/1/4/model.inc.c"
 #include "levels/ddd/areas/2/1/model.inc.c"
 #include "levels/ddd/areas/2/2/model.inc.c"
 #include "levels/ddd/areas/2/3/model.inc.c"
@@ -34,3 +30,5 @@
 #include "levels/ddd/sub_door/collision.inc.c"
 #include "levels/ddd/areas/1/movtext.inc.c"
 #include "levels/ddd/areas/2/movtext.inc.c"
+#include "DDDArea1/model.inc.c"
+#include "DDDArea2/model.inc.c"

@@ -259,8 +259,8 @@ u8 seesaw_platform_rr_textures_00800_rgba16_ci8[] = {
 	
 };
 
-Gfx seesaw_platform_rr_textures_00800_rgba16_ci8_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
-u8 seesaw_platform_rr_textures_00800_rgba16_ci8_pal_rgba16[] = {
+Gfx seesaw_platform_rr_textures_00800_rgba16_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
+u8 seesaw_platform_rr_textures_00800_rgba16_pal_rgba16[] = {
 	0xde, 0xf7, 0xe7, 0x39, 0xef, 0x7b, 0xce, 0x73, 
 	0xad, 0x6b, 0x9c, 0xe7, 0xf7, 0xbd, 0xbd, 0xef, 
 	0xa5, 0x29, 0xd6, 0xb5, 0xc6, 0x31, 0xb5, 0xad, 
@@ -284,30 +284,31 @@ u8 seesaw_platform_rr_textures_00800_rgba16_ci8_pal_rgba16[] = {
 	0xad, 0x6d, 
 };
 
-Vtx seesaw_platform_bitdw_seg7_dl_0700B220_mesh_layer_1_vtx_0[23] = {
-	{{{-306, 0, -767}, 0, {-5776, -4557}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{-306, 102, 819}, 0, {-1816, 5999}, {0x7E, 0xC6, 0xFF, 0xFF}}},
-	{{{-306, 102, -818}, 0, {-1816, -4897}, {0x7E, 0xC6, 0xFF, 0xFF}}},
-	{{{-306, 0, 768}, 0, {-5776, 5663}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{307, 102, 819}, 0, {4992, 5663}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{307, 102, -818}, 0, {4992, -5237}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{-306, 102, -818}, 0, {13168, -5237}, {0x7E, 0xC6, 0xFF, 0xFF}}},
-	{{{-306, 102, 819}, 0, {13168, 5663}, {0x7E, 0xC6, 0xFF, 0xFF}}},
-	{{{307, 0, -767}, 0, {4992, -4897}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{-306, 102, -818}, 0, {13168, -5237}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{-306, 0, -767}, 0, {13168, -4897}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{-306, 0, 768}, 0, {13168, 5323}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{307, 0, 768}, 0, {4992, 5323}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{307, 102, -818}, 0, {-1816, -4897}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{307, 102, 819}, 0, {-1816, 5999}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{307, 0, 768}, 0, {-5776, 5663}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{307, 102, -818}, 0, {-1816, -4897}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{307, 0, 768}, 0, {-5776, 5663}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{307, 0, -767}, 0, {-5776, -4557}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{307, 102, 819}, 0, {4992, 3615}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{-306, 102, 819}, 0, {13168, 3615}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{-306, 0, 768}, 0, {13168, 3275}, {0x13, 0x36, 0x32, 0xFF}}},
-	{{{307, 0, 768}, 0, {4992, 3275}, {0x13, 0x36, 0x32, 0xFF}}},
+Vtx seesaw_platform_bitdw_seg7_dl_0700B220_mesh_layer_1_vtx_0[24] = {
+	{{ {-306, 0, -767}, 0, {-5776, -4557}, {155, 178, 0, 255} }},
+	{{ {-306, 102, 819}, 0, {-1816, 5999}, {183, 104, 0, 255} }},
+	{{ {-306, 102, -818}, 0, {-1816, -4897}, {183, 104, 0, 255} }},
+	{{ {-306, 0, 768}, 0, {-5776, 5663}, {155, 178, 0, 255} }},
+	{{ {307, 102, 819}, 0, {4992, 5663}, {73, 104, 0, 255} }},
+	{{ {307, 102, -818}, 0, {4992, -5237}, {73, 104, 0, 255} }},
+	{{ {-306, 102, -818}, 0, {13168, -5237}, {183, 104, 0, 255} }},
+	{{ {-306, 102, 819}, 0, {13168, 5663}, {183, 104, 0, 255} }},
+	{{ {307, 0, -767}, 0, {4992, -4897}, {0, 199, 142, 255} }},
+	{{ {-306, 0, -767}, 0, {13168, -4897}, {0, 199, 142, 255} }},
+	{{ {-306, 102, -818}, 0, {13168, -5237}, {0, 199, 142, 255} }},
+	{{ {307, 102, -818}, 0, {4992, -5237}, {0, 199, 142, 255} }},
+	{{ {307, 102, -818}, 0, {-1816, -4897}, {73, 104, 0, 255} }},
+	{{ {307, 102, 819}, 0, {-1816, 5999}, {73, 104, 0, 255} }},
+	{{ {307, 0, 768}, 0, {-5776, 5663}, {101, 178, 0, 255} }},
+	{{ {307, 0, -767}, 0, {-5776, -4557}, {101, 178, 0, 255} }},
+	{{ {307, 102, 819}, 0, {4992, 3615}, {0, 199, 114, 255} }},
+	{{ {-306, 102, 819}, 0, {13168, 3615}, {0, 199, 114, 255} }},
+	{{ {-306, 0, 768}, 0, {13168, 3275}, {0, 199, 114, 255} }},
+	{{ {307, 0, 768}, 0, {4992, 3275}, {0, 199, 114, 255} }},
+	{{ {307, 0, -767}, 0, {4992, -4897}, {101, 178, 0, 255} }},
+	{{ {307, 0, 768}, 0, {4992, 5323}, {101, 178, 0, 255} }},
+	{{ {-306, 0, 768}, 0, {13168, 5323}, {155, 178, 0, 255} }},
+	{{ {-306, 0, -767}, 0, {13168, -4897}, {155, 178, 0, 255} }},
 };
 
 Gfx seesaw_platform_bitdw_seg7_dl_0700B220_mesh_layer_1_tri_0[] = {
@@ -316,37 +317,33 @@ Gfx seesaw_platform_bitdw_seg7_dl_0700B220_mesh_layer_1_tri_0[] = {
 	gsSP1Triangle(0, 3, 1, 0),
 	gsSP1Triangle(4, 5, 6, 0),
 	gsSP1Triangle(4, 6, 7, 0),
-	gsSP1Triangle(8, 9, 5, 0),
-	gsSP1Triangle(8, 10, 9, 0),
-	gsSP1Triangle(8, 11, 10, 0),
-	gsSP1Triangle(8, 12, 11, 0),
-	gsSP1Triangle(13, 14, 15, 0),
-	gsSPVertex(seesaw_platform_bitdw_seg7_dl_0700B220_mesh_layer_1_vtx_0 + 16, 7, 0),
+	gsSP1Triangle(8, 9, 10, 0),
+	gsSP1Triangle(8, 10, 11, 0),
+	gsSP1Triangle(12, 13, 14, 0),
+	gsSP1Triangle(12, 14, 15, 0),
+	gsSPVertex(seesaw_platform_bitdw_seg7_dl_0700B220_mesh_layer_1_vtx_0 + 16, 8, 0),
 	gsSP1Triangle(0, 1, 2, 0),
-	gsSP1Triangle(3, 4, 5, 0),
-	gsSP1Triangle(3, 5, 6, 0),
+	gsSP1Triangle(0, 2, 3, 0),
+	gsSP1Triangle(4, 5, 6, 0),
+	gsSP1Triangle(4, 6, 7, 0),
 	gsSPEndDisplayList(),
 };
 
 
 Gfx mat_seesaw_platform__0[] = {
 	gsDPPipeSync(),
-	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, ENVIRONMENT, 0, SHADE, 0, TEXEL0, 0, SHADE, 0, ENVIRONMENT, 0, SHADE, 0),
-	gsSPClearGeometryMode(G_LIGHTING),
-	gsSPTexture(65535, 65535, 0, 0, 1),
+	gsDPSetCombineLERP(TEXEL0, 0, PRIMITIVE, 0, ENVIRONMENT, 0, SHADE, 0, COMBINED, 0, SHADE, 0, ENVIRONMENT, 0, SHADE, 0),
+	gsDPSetAlphaDither(G_AD_NOISE),
 	gsDPSetTextureLUT(G_TT_RGBA16),
-	gsDPSetTextureImage(G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, seesaw_platform_rr_textures_00800_rgba16_ci8_pal_rgba16),
-	gsDPTileSync(),
-	gsDPSetTile(0, 0, 0, 256, 7, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0),
-	gsDPLoadSync(),
-	gsDPLoadTLUTCmd(7, 80),
-	gsDPPipeSync(),
-	gsDPTileSync(),
+	gsDPSetCycleType(G_CYC_2CYCLE),
+	gsSPTexture(65535, 65535, 0, 0, 1),
+	gsDPSetPrimColor(0, 0, 126, 198, 255, 255),
+	gsDPSetTextureImage(G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, seesaw_platform_rr_textures_00800_rgba16_pal_rgba16),
+	gsDPSetTile(0, 0, 0, 256, 5, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0),
+	gsDPLoadTLUTCmd(5, 80),
 	gsDPSetTextureImage(G_IM_FMT_CI, G_IM_SIZ_8b_LOAD_BLOCK, 1, seesaw_platform_rr_textures_00800_rgba16_ci8),
-	gsDPSetTile(G_IM_FMT_CI, G_IM_SIZ_8b_LOAD_BLOCK, 0, 0, 7, 0, G_TX_WRAP | G_TX_MIRROR, 5, 0, G_TX_WRAP | G_TX_MIRROR, 6, 0),
-	gsDPLoadSync(),
+	gsDPSetTile(G_IM_FMT_CI, G_IM_SIZ_8b_LOAD_BLOCK, 0, 0, 7, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0),
 	gsDPLoadBlock(7, 0, 0, 1023, 256),
-	gsDPPipeSync(),
 	gsDPSetTile(G_IM_FMT_CI, G_IM_SIZ_8b, 8, 0, 0, 0, G_TX_WRAP | G_TX_MIRROR, 5, 0, G_TX_WRAP | G_TX_MIRROR, 6, 0),
 	gsDPSetTileSize(0, 0, 0, 252, 124),
 	gsSPEndDisplayList(),
@@ -354,19 +351,16 @@ Gfx mat_seesaw_platform__0[] = {
 
 Gfx mat_revert_seesaw_platform__0[] = {
 	gsDPPipeSync(),
-	gsSPSetGeometryMode(G_LIGHTING),
+	gsDPSetAlphaDither(G_AD_DISABLE),
 	gsDPSetTextureLUT(G_TT_NONE),
+	gsDPSetCycleType(G_CYC_1CYCLE),
 	gsSPEndDisplayList(),
 };
 
-Gfx seesaw_platform_bitdw_seg7_dl_0700B220_mesh_layer_1[] = {
+Gfx seesaw_platform_bitdw_seg7_dl_0700B220_mesh_layer_1_with_revert[] = {
 	gsSPDisplayList(mat_seesaw_platform__0),
 	gsSPDisplayList(seesaw_platform_bitdw_seg7_dl_0700B220_mesh_layer_1_tri_0),
 	gsSPDisplayList(mat_revert_seesaw_platform__0),
-	gsSPEndDisplayList(),
-};
-
-Gfx seesaw_platform_material_revert_render_settings[] = {
 	gsDPPipeSync(),
 	gsSPSetGeometryMode(G_LIGHTING),
 	gsSPClearGeometryMode(G_TEXTURE_GEN),

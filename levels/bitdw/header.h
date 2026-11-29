@@ -18,6 +18,7 @@ extern const GeoLayout geo_bitdw_000600[];
 extern const GeoLayout geo_bitdw_000618[];
 
 // leveldata
+extern const Gfx bitdw_seg7_dl_0700AFA0[];
 extern const Gfx bitdw_seg7_dl_0700C0E0[];
 extern const Gfx bitdw_seg7_dl_0700C670[];
 extern const Gfx bitdw_seg7_dl_0700CC00[];

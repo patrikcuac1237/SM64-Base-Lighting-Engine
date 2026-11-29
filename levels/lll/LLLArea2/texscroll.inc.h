@@ -1,2 +1,2 @@
-extern void scroll_LLLArea2_lvl_geo_mesh_layer_1_vtx_9();
+extern void scroll_gfx_mat_LLLArea2_f3dlite_material_010_layer1();
 extern void scroll_lll_level_geo_LLLArea2();

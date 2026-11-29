@@ -19,7 +19,7 @@ const GeoLayout geo_bitdw_000618[] = {
                GEO_DISPLAY_LIST(LAYER_OPAQUE, bitdw_level_bitdw_level_mesh_layer_1_with_revert),
                GEO_RENDER_OBJ(),
                GEO_ASM(ENVFX_MODE_NONE, geo_envfx_main),
-               GEO_SCENE_LIGHT(LIGHT_TYPE_DIRECTIONAL, 0xC5, 0xD6, 0xB7, 0x00, 0x28, 0x5A),
+               GEO_SCENE_LIGHT(LIGHT_TYPE_DIRECTIONAL, 0xC5, 0xD6, 0xB7, 0x00, 0x4C, 0x5A),
                GEO_SCENE_LIGHT(LIGHT_TYPE_AMBIENT, 50, 75, 50, 1, 0, 8),
                GEO_SCENE_LIGHT(LIGHT_TYPE_CAMERA, 75, 100, 75, 0, 0, 8),
                GEO_OPEN_NODE(),

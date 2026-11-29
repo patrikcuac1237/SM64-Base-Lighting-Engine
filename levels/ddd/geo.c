@@ -18,3 +18,5 @@
 #include "levels/ddd/submarine/geo.inc.c"
 #include "levels/ddd/areas/1/geo.inc.c"
 #include "levels/ddd/areas/2/geo.inc.c"
+#include "DDDArea1/geo.inc.c"
+#include "DDDArea2/geo.inc.c"

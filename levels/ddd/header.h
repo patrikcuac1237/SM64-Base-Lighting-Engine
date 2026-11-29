@@ -40,4 +40,6 @@ extern const struct MovtexQuadCollection ddd_movtex_area2_water[];
 // script
 extern const LevelScript level_ddd_entry[];
 
+#include "DDDArea1/geo_header.h"
+#include "DDDArea2/geo_header.h"
 #endif

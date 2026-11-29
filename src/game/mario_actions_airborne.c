@@ -1501,7 +1501,7 @@ s32 act_getting_blown(struct MarioState *m) {
             if (m->forwardVel > 0.0f) {
                 m->forwardVel = -m->forwardVel;
             }
-            set_mario_action(m, ACT_HARD_GROUND_KNOCKBACK, 0);
+            set_mario_action(m, ACT_HARD_BACKWARD_AIR_KB, 0);
             break;
 
         case AIR_STEP_HIT_WALL:

@@ -50,4 +50,3 @@
 #include "levels/lll/LLLArea1/model.inc.c"
 #include "lll_skybox/model.inc.c"
 #include "LLLArea2/model.inc.c"
-#include "dark_skybox/model.inc.c"

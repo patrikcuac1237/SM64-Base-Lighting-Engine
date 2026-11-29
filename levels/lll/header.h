@@ -136,6 +136,5 @@ extern const LevelScript level_lll_entry[];
 #include "wooden_float_small/geo_header.h"
 #include "LLLArea2/geo_header.h"
 #include "volcano_falling_trap/geo_header.h"
-#include "dark_skybox/geo_header.h"
 #include "areas/1/10/geo_header.h"
 #endif
