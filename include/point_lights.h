@@ -21,11 +21,11 @@
 #define LIGHT_FLAG_IS_RELATIVE          (1 << 4)
 #define LIGHT_FLAG_IS_FLAME             (1 << 5)
 
-#define MAX_POINT_LIGHTS_ACTIVE 5
+#define MAX_POINT_LIGHTS_ACTIVE 7
 #define MAX_POINT_LIGHTS 100
 #define MAX_POINT_LIGHT_DIST 30000000
 
-STATIC_ASSERT(MAX_POINT_LIGHTS_ACTIVE <= 5    , "The lights cannot be more than 5");
+STATIC_ASSERT(MAX_POINT_LIGHTS_ACTIVE <= 7    , "The lights cannot be more than 5");
 
 struct SceneLight {
     Light l;

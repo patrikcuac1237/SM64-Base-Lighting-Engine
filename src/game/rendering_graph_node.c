@@ -619,6 +619,82 @@ float my_fmin(float a, float b) {
     return (a < b) ? a : b;
 }
 
+#ifdef F3DEX_GBI_3
+static Gfx *sLevelPointLightsDl = NULL;
+
+static u8 encode_f3dex3_kq(f32 quadCoeff) {
+    if (quadCoeff <= 0.0f) return 0;
+    f32 scaled = quadCoeff * 16777216.0f;
+    if (scaled < 8192.0f) return 1;
+    s32 exp = 0;
+    while (scaled >= 16384.0f && exp < 7) { scaled *= 0.5f; exp++; }
+    s32 mant = (s32)((scaled / 256.0f) - 32.0f);
+    if (mant < 0) mant = 0;
+    if (mant > 31) mant = 31;
+    return (u8)((exp << 5) | mant);
+}
+
+static Gfx* build_level_point_lights_dl(Vec3f refPos) {
+    struct SceneLight *picked[MAX_POINT_LIGHTS_ACTIVE];
+    f32 distancesSq[MAX_POINT_LIGHTS_ACTIVE];
+    s32 numPicked = 0, maxIdx = 0;
+    s32 lightQty = (gUseGlobalLightAsCamLight == TRUE) ? 0 : 1;
+    s32 maxAllowed = 9 - (1 + lightQty);
+    if (maxAllowed > MAX_POINT_LIGHTS_ACTIVE) maxAllowed = MAX_POINT_LIGHTS_ACTIVE;
+
+    for (s32 i = 0; i < gPointLightCount; i++) {
+        if (!(gPointLights[i].flags & (LIGHT_FLAG_IS_POINT | LIGHT_FLAG_IS_RELATIVE))) continue;
+        f32 dx = (f32)gPointLights[i].worldPos[0] - refPos[0];
+        f32 dy = (f32)gPointLights[i].worldPos[1] - refPos[1];
+        f32 dz = (f32)gPointLights[i].worldPos[2] - refPos[2];
+        f32 dSq = dx * dx + dy * dy + dz * dz;
+        f32 reach = gPointLights[i].maxDist + 1500.0f;
+        if (dSq > (reach * reach)) continue;
+
+        if (numPicked < maxAllowed) {
+            picked[numPicked] = &gPointLights[i];
+            distancesSq[numPicked++] = dSq;
+            maxIdx = 0;
+            for (s32 j = 1; j < numPicked; j++) if (distancesSq[j] > distancesSq[maxIdx]) maxIdx = j;
+        } else if (dSq < distancesSq[maxIdx]) {
+            picked[maxIdx] = &gPointLights[i];
+            distancesSq[maxIdx] = dSq;
+            maxIdx = 0;
+            for (s32 j = 1; j < numPicked; j++) if (distancesSq[j] > distancesSq[maxIdx]) maxIdx = j;
+        }
+    }
+
+    Gfx *dlHead = alloc_display_list(sizeof(Gfx) * (numPicked + 5));
+    Gfx *dl = dlHead;
+    gSPNumLights(dl++, NUMLIGHTS_1 + lightQty + numPicked);
+    gSPLight(dl++, &curLight->l, LIGHT_1);
+    if (gUseGlobalLightAsCamLight == FALSE) gSPLight(dl++, &camLight.l, LIGHT_2);
+
+    for (s32 i = 0; i < numPicked; i++) {
+        PointLight_t *pl = (PointLight_t *)alloc_display_list(sizeof(PointLight_t));
+        bzero(pl, sizeof(PointLight_t));
+        f32 scale = my_fmax(0.0f, 0.1f * (f32)picked[i]->brightness);
+        for (s32 c = 0; c < 3; c++) {
+            u8 finalC = (u8)my_fmin(255.0f, (f32)picked[i]->RGBMultAdd[c] * scale);
+            pl->col[c] = finalC;
+            pl->colc[c] = finalC;
+        }
+        pl->pos[0] = (s16)(-picked[i]->worldPos[0] / WORLD_SCALE);
+        pl->pos[1] = (s16)(-picked[i]->worldPos[1] / WORLD_SCALE);
+        pl->pos[2] = (s16)(-picked[i]->worldPos[2] / WORLD_SCALE);
+        pl->kc = 255;
+        f32 dist = my_fmax(10.0f, picked[i]->maxDist / (f32)WORLD_SCALE);
+        pl->kl = (u8)my_fmin(255.0f, my_fmax(1.0f, (1024.0f * 2.5f) / dist));
+        pl->kq = encode_f3dex3_kq(4.0f / (dist * dist));
+        pl->size = 2;
+        gSPLight(dl++, (Light *)pl, LIGHT_2 + lightQty + i);
+    }
+    gSPLight(dl++, &curLight->a, LIGHT_2 + lightQty + numPicked);
+    gSPEndDisplayList(dl);
+    return dlHead;
+}
+#endif
+
 Vec3f camera_pos;
 /**
  * Creates a displaylist to set the active point lights closest to a given location
@@ -642,14 +718,15 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
         f32 dy = camera_pos[1] - gCurObj->header.gfx.pos[1];
         f32 dz = camera_pos[2] - gCurObj->header.gfx.pos[2];
         f32 distSq = dx * dx + dy * dy + dz * dz;
-        f32 dist = sqrtf(distSq);
+        f32 minSq = camLightMinDist * camLightMinDist;
+        f32 maxSq = camLightMaxDist * camLightMaxDist;
 
-        if (dist <= camLightMinDist) {
-            distanceFade = 1.0f; // 100% brillante dentro de la distancia mínima
-        } else if (dist >= camLightMaxDist) {
-            distanceFade = 0.0f; // Completamente apagado al rebasar la distancia máxima
+        if (distSq <= minSq) {
+            distanceFade = 1.0f;
+        } else if (distSq >= maxSq) {
+            distanceFade = 0.0f;
         } else {
-            // Desvanecimiento suave y progresivo entre el mínimo y el máximo
+            f32 dist = sqrtf(distSq);
             distanceFade = 1.0f - ((dist - camLightMinDist) / (camLightMaxDist - camLightMinDist));
         }
         distanceFade = my_fmax(0.0f, my_fmin(1.0f, distanceFade));
@@ -841,7 +918,7 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
         LightQuantity = 1;
     }
     
-    pointLightsDlHead = pointLightsDl = alloc_display_list(sizeof(Gfx) * (numLightsPicked + 6));  // +6
+    pointLightsDlHead = pointLightsDl = alloc_display_list(sizeof(Gfx) * (numLightsPicked + 8));
     gSPNumLights(pointLightsDl++, NUMLIGHTS_1 + LightQuantity + numLightsPicked);
 
     // LIGHT_1: directional
@@ -1054,6 +1131,7 @@ struct PositionedLightConfig {
 static const struct PositionedLightConfig sGlobalLightTable[] = {
     // Nivel | Área | Posición (X, Y, Z) | Color (R, G, B) | Rango | Int. | RelY | MinY | MaxY | ¿Relativa?
     // --- LEVEL DDD: ---
+    { LEVEL_CASTLE_COURTYARD, 1, { 0, 0, 0}, {0xFF, 0xFF, 0x00}, 700, 10, 0, 0, 0, FALSE },
     { LEVEL_DDD, 2, { -872, -3200, -14}, {0xFF, 0xFF, 0x00}, 2000, 10, 0, 0, 0, FALSE },
     { LEVEL_DDD, 2, { -2457, -3200, -14}, {0xFF, 0xFF, 0x00}, 2000, 10, 0, 0, 0, FALSE },
     { LEVEL_DDD, 2, { -2457, 1000, 0}, {0xFF, 0xFF, 0x00}, 2000, 10, 0, 0, 0, FALSE },
@@ -1375,6 +1453,9 @@ void geo_process_camera(struct GraphNodeCamera *node) {
     {
         gSPLight(gDisplayListHead++, &camLight.l[0], LIGHT_2);
     }
+#ifdef F3DEX_GBI_3
+    sLevelPointLightsDl = build_level_point_lights_dl(node->focus);
+#endif
     if (node->fnNode.node.children != 0) {
         gCurGraphNodeCamera = node;
         node->matrixPtr = &gCameraTransform;
@@ -1472,6 +1553,11 @@ void geo_process_billboard(struct GraphNodeBillboard *node) {
  * parent node. It processes its children if it has them.
  */
 void geo_process_display_list(struct GraphNodeDisplayList *node) {
+#ifdef F3DEX_GBI_3
+    if (gCurGraphNodeObject == NULL && sLevelPointLightsDl != NULL && node->displayList != NULL) {
+        geo_append_display_list((void *) VIRTUAL_TO_PHYSICAL(sLevelPointLightsDl), GET_GRAPH_NODE_LAYER(node->node.flags));
+    }
+#endif
     append_dl_and_return((struct GraphNodeDisplayList *)node);
 
     gMatStackIndex++;
