@@ -290,7 +290,12 @@ void create_gfx_task_structure(void) {
 #else
     gGfxSPTask->task.t.flags = 0x0;
 #endif
-#ifdef  L3DEX2_ALONE
+#ifdef  F3DEX_GBI_3
+    gGfxSPTask->task.t.ucode = gspF3DEX3_BrZTextStart;
+    gGfxSPTask->task.t.ucode_data = gspF3DEX3_BrZDataStart;
+    gGfxSPTask->task.t.ucode_size = ((u8 *) gspF3DEX3_BrZTextEnd - (u8 *) gspF3DEX3_BrZTextStart);
+    gGfxSPTask->task.t.ucode_data_size = ((u8 *) gspF3DEX3_BrZDataEnd - (u8 *) gspF3DEX3_BrZDataStart);
+#elif  L3DEX2_ALONE
     gGfxSPTask->task.t.ucode = gspL3DEX2_fifoTextStart;
     gGfxSPTask->task.t.ucode_data = gspL3DEX2_fifoDataStart;
     gGfxSPTask->task.t.ucode_size = ((u8 *) gspL3DEX2_fifoTextEnd - (u8 *) gspL3DEX2_fifoTextStart);

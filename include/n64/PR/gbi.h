@@ -17,6 +17,9 @@
  *
  **************************************************************************/
 
+#ifdef F3DEX_GBI_3
+#include "gbi-f3dex3.h"
+#else
 #ifndef _GBI_H_
 #define _GBI_H_
 
@@ -4929,3 +4932,5 @@ typedef union {
 
 
 #endif /* _GBI_H_ */
+
+#endif /* !F3DEX_GBI_3 */

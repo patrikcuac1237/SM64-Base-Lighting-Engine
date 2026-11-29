@@ -254,6 +254,9 @@ extern u64 rspF3DDataStart[], rspF3DDataEnd[];
  *
  */
 
+extern u64 gspF3DEX3_BrZTextStart[], gspF3DEX3_BrZTextEnd[];
+extern u64 gspF3DEX3_BrZDataStart[], gspF3DEX3_BrZDataEnd[];
+
 #endif /* _LANGUAGE_C */
 
 #ifdef _LANGUAGE_C_PLUS_PLUS

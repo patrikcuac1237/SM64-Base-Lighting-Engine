@@ -263,7 +263,11 @@ void switch_ucode(s32 ucode) {
     switch (ucode) {
         default: // GRAPH_NODE_UCODE_DEFAULT
         case GRAPH_NODE_UCODE_DEFAULT:
+            #ifdef F3DEX_GBI_3
+            gSPLoadUcodeL(gDisplayListHead++, gspF3DEX3_BrZ); // F3DEX3_BrZ
+#else
             gSPLoadUcodeL(gDisplayListHead++, gspF3DZEX2_PosLight_fifo); // F3DZEX2_PosLight
+#endif
             // Reload the necessary RSP settings
             gSPDisplayList(gDisplayListHead++, init_rsp);
             break;
@@ -2154,8 +2158,12 @@ void geo_process_root(struct GraphNodeRoot *node, Vp *b, Vp *c, s32 clearColor) 
     Mtx *initialMatrix = alloc_display_list(sizeof(*initialMatrix));
     gCurLookAt = (LookAt*)alloc_display_list(sizeof(LookAt));
     bzero(gCurLookAt, sizeof(LookAt));
+#ifdef F3DEX_GBI_3
+    gCurLookAt->l[1].l.dir[1] = 0x80;
+#else
     gCurLookAt->l[1].l.col[1] = 0x80;
     gCurLookAt->l[1].l.colc[1] = 0x80;
+#endif
     gMatStackIndex = 0;
     gCurrAnimType = ANIM_TYPE_NONE;
     vec3s_set(viewport->vp.vtrans, node->x * 4, node->y * 4, 511);
