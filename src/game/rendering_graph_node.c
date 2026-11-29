@@ -638,18 +638,16 @@ static Gfx* build_level_point_lights_dl(Vec3f refPos) {
     struct SceneLight *picked[MAX_POINT_LIGHTS_ACTIVE];
     f32 distancesSq[MAX_POINT_LIGHTS_ACTIVE];
     s32 numPicked = 0, maxIdx = 0;
-    s32 lightQty = (gUseGlobalLightAsCamLight == TRUE) ? 0 : 1;
-    s32 maxAllowed = 9 - (1 + lightQty);
+    s32 lightQty = 0;
+    s32 maxAllowed = 8;
     if (maxAllowed > MAX_POINT_LIGHTS_ACTIVE) maxAllowed = MAX_POINT_LIGHTS_ACTIVE;
 
     for (s32 i = 0; i < gPointLightCount; i++) {
-        if (!(gPointLights[i].flags & (LIGHT_FLAG_IS_POINT | LIGHT_FLAG_IS_RELATIVE))) continue;
+        if (!(gPointLights[i].flags & LIGHT_FLAG_IS_POINT)) continue;
         f32 dx = (f32)gPointLights[i].worldPos[0] - refPos[0];
         f32 dy = (f32)gPointLights[i].worldPos[1] - refPos[1];
         f32 dz = (f32)gPointLights[i].worldPos[2] - refPos[2];
         f32 dSq = dx * dx + dy * dy + dz * dz;
-        f32 reach = gPointLights[i].maxDist + 1500.0f;
-        if (dSq > (reach * reach)) continue;
 
         if (numPicked < maxAllowed) {
             picked[numPicked] = &gPointLights[i];
@@ -666,9 +664,10 @@ static Gfx* build_level_point_lights_dl(Vec3f refPos) {
 
     Gfx *dlHead = alloc_display_list(sizeof(Gfx) * (numPicked + 5));
     Gfx *dl = dlHead;
-    gSPNumLights(dl++, NUMLIGHTS_1 + lightQty + numPicked);
-    gSPLight(dl++, &curLight->l, LIGHT_1);
-    if (gUseGlobalLightAsCamLight == FALSE) gSPLight(dl++, &camLight.l, LIGHT_2);
+    gSPNumLights(dl++, NUMLIGHTS_1 + numPicked);
+    Light *lvlZeroDir = (Light *)alloc_display_list(sizeof(Light));
+    bzero(lvlZeroDir, sizeof(Light));
+    gSPLight(dl++, lvlZeroDir, LIGHT_1);
 
     for (s32 i = 0; i < numPicked; i++) {
         PointLight_t *pl = (PointLight_t *)alloc_display_list(sizeof(PointLight_t));
@@ -684,12 +683,17 @@ static Gfx* build_level_point_lights_dl(Vec3f refPos) {
         pl->pos[2] = (s16)(-picked[i]->worldPos[2] / WORLD_SCALE);
         pl->kc = 255;
         f32 dist = my_fmax(10.0f, picked[i]->maxDist / (f32)WORLD_SCALE);
-        pl->kl = (u8)my_fmin(255.0f, my_fmax(1.0f, (1024.0f * 2.5f) / dist));
-        pl->kq = encode_f3dex3_kq(4.0f / (dist * dist));
+        pl->kl = (u8)my_fmin(255.0f, my_fmax(1.0f, (1024.0f * 14.0f) / dist));
+        pl->kq = encode_f3dex3_kq(40.0f / (dist * dist));
         pl->size = 2;
         gSPLight(dl++, (Light *)pl, LIGHT_2 + lightQty + i);
     }
-    gSPLight(dl++, &curLight->a, LIGHT_2 + lightQty + numPicked);
+    Ambient *lvlDirColorAmb = (Ambient *)alloc_display_list(sizeof(Ambient));
+    bzero(lvlDirColorAmb, sizeof(Ambient));
+    for (s32 c = 0; c < 3; c++) {
+        lvlDirColorAmb->l.col[c] = lvlDirColorAmb->l.colc[c] = RGBLight[c];
+    }
+    gSPLight(dl++, lvlDirColorAmb, LIGHT_2 + lightQty + numPicked);
     gSPEndDisplayList(dl);
     return dlHead;
 }
