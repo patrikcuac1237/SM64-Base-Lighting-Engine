@@ -5,9 +5,8 @@ const GeoLayout spiky_tree_geo[] = {
 	GEO_OPEN_NODE(),
 		GEO_CULLING_RADIUS(800),
 		GEO_OPEN_NODE(),
-			GEO_DISPLAY_LIST(LAYER_ALPHA, spiky_tree_000_displaylist_mesh_layer_4),
+			GEO_DISPLAY_LIST(LAYER_ALPHA, spiky_tree_000_displaylist_mesh_layer_4_with_revert),
 		GEO_CLOSE_NODE(),
-		GEO_DISPLAY_LIST(LAYER_ALPHA, spiky_tree_material_revert_render_settings),
 	GEO_CLOSE_NODE(),
 	GEO_END(),
 };

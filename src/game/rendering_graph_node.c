@@ -1135,7 +1135,7 @@ struct PositionedLightConfig {
 static const struct PositionedLightConfig sGlobalLightTable[] = {
     // Nivel | Área | Posición (X, Y, Z) | Color (R, G, B) | Rango | Int. | RelY | MinY | MaxY | ¿Relativa?
     // --- LEVEL DDD: ---
-    { LEVEL_CASTLE_COURTYARD, 1, { 0, 0, 0}, {0xFF, 0xFF, 0x00}, 700, 10, 0, 0, 0, FALSE },
+    // TEST: { LEVEL_CASTLE_COURTYARD, 1, { 0, 0, 0}, {0xFF, 0xFF, 0x00}, 700, 10, 0, 0, 0, FALSE },
     { LEVEL_DDD, 2, { -872, -3200, -14}, {0xFF, 0xFF, 0x00}, 2000, 10, 0, 0, 0, FALSE },
     { LEVEL_DDD, 2, { -2457, -3200, -14}, {0xFF, 0xFF, 0x00}, 2000, 10, 0, 0, 0, FALSE },
     { LEVEL_DDD, 2, { -2457, 1000, 0}, {0xFF, 0xFF, 0x00}, 2000, 10, 0, 0, 0, FALSE },
