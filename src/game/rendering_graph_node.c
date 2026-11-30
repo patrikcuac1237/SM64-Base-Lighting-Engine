@@ -692,10 +692,10 @@ static Gfx* build_level_point_lights_dl(Vec3f refPos) {
         pl->pos[0] = (s16)(picked[i]->worldPos[0] / WORLD_SCALE);
         pl->pos[1] = (s16)(picked[i]->worldPos[1] / WORLD_SCALE);
         pl->pos[2] = (s16)(picked[i]->worldPos[2] / WORLD_SCALE);
-        pl->kc = 255;
+        pl->kc = 128;
         f32 dist = my_fmax(10.0f, picked[i]->maxDist / (f32)WORLD_SCALE);
-        pl->kl = (u8)my_fmin(255.0f, my_fmax(1.0f, (1024.0f * 32.0f) / dist));
-        pl->kq = encode_f3dex3_kq(160.0f / (dist * dist));
+        pl->kl = 0;
+        pl->kq = encode_f3dex3_kq(240.0f / (dist * dist));
         pl->size = 2;
         gSPLight(dl++, (Light *)pl, LIGHT_2 + lightQty + i);
     }
@@ -888,7 +888,9 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
             f32 hDist = gCurObj->oPosY - gCurObj->floorHeight;
             if (hDist < -20.0f) continue; 
             if (gPointLights[i].bLerp && hDist >= gPointLights[i].maxDist) continue;
-            if (numLightsPicked < MAX_POINT_LIGHTS_ACTIVE) {
+            s32 maxObjSlots = 9 - (1 + LightQuantity);
+            if (maxObjSlots > MAX_POINT_LIGHTS_ACTIVE) maxObjSlots = MAX_POINT_LIGHTS_ACTIVE;
+            if (numLightsPicked < maxObjSlots) {
                 lights[numLightsPicked] = &gPointLights[i];
                 distancesSq[numLightsPicked] = 0.0f;
                 numLightsPicked++;
@@ -909,8 +911,7 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
                 dy = gPointLights[i].worldPos[1] - gCurObj->header.gfx.pos[1];
             }
             curDistSq = (dx * dx + dy * dy + dz * dz);
-            f32 objReach = gPointLights[i].maxDist * 1.15f;
-            if (curDistSq > (objReach * objReach)) continue;
+            if (curDistSq > (gPointLights[i].maxDist * gPointLights[i].maxDist)) continue;
             if (numLightsPicked < MAX_POINT_LIGHTS_ACTIVE) {
                 lights[numLightsPicked] = &gPointLights[i];
                 distancesSq[numLightsPicked] = curDistSq;
@@ -985,10 +986,10 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
             pl->pos[0] = (s16)(lights[i]->worldPos[0] / (f32)WORLD_SCALE);
             pl->pos[1] = (s16)(lights[i]->worldPos[1] / (f32)WORLD_SCALE);
             pl->pos[2] = (s16)(lights[i]->worldPos[2] / (f32)WORLD_SCALE);
-            pl->kc = 255;
+            pl->kc = 128;
             f32 dist = my_fmax(10.0f, lights[i]->maxDist / (f32)WORLD_SCALE);
-            pl->kl = (u8)my_fmin(255.0f, my_fmax(1.0f, (1024.0f * 32.0f) / dist));
-            pl->kq = encode_f3dex3_kq(160.0f / (dist * dist));
+            pl->kl = 0;
+            pl->kq = encode_f3dex3_kq(240.0f / (dist * dist));
             pl->size = 2;
 #else
             f32 lightDist = sqrtf(distancesSq[i]);
