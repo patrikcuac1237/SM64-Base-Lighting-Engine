@@ -635,6 +635,17 @@ static u8 encode_f3dex3_kq(f32 quadCoeff) {
 }
 
 static Gfx* build_level_point_lights_dl(Vec3f refPos) {
+    // Si Mario esta cargando un objeto que emite luz, aseguramos que su luz puntual exista y siga a Mario
+    if (gMarioState != NULL && gMarioState->heldObj != NULL && (gMarioState->heldObj->oFlags & OBJ_FLAG_EMIT_LIGHT) && gMarioObject != NULL) {
+        struct Object *hObj = gMarioState->heldObj;
+        s32 color = hObj->oLightColor;
+        u8 rgb[3];
+        rgb[0] = (color >> 24) & 0xFF;
+        rgb[1] = (color >> 16) & 0xFF;
+        rgb[2] = (color >> 8) & 0xFF;
+        addPointLight(hObj, rgb, hObj->oLightMaxDist, hObj->oLightBrightness, TRUE);
+    }
+
     struct SceneLight *picked[MAX_POINT_LIGHTS_ACTIVE];
     f32 distancesSq[MAX_POINT_LIGHTS_ACTIVE];
     s32 numPicked = 0, maxIdx = 0;
@@ -678,13 +689,13 @@ static Gfx* build_level_point_lights_dl(Vec3f refPos) {
             pl->col[c] = finalC;
             pl->colc[c] = finalC;
         }
-        pl->pos[0] = (s16)(-picked[i]->worldPos[0] / WORLD_SCALE);
-        pl->pos[1] = (s16)(-picked[i]->worldPos[1] / WORLD_SCALE);
-        pl->pos[2] = (s16)(-picked[i]->worldPos[2] / WORLD_SCALE);
+        pl->pos[0] = (s16)(picked[i]->worldPos[0] / WORLD_SCALE);
+        pl->pos[1] = (s16)(picked[i]->worldPos[1] / WORLD_SCALE);
+        pl->pos[2] = (s16)(picked[i]->worldPos[2] / WORLD_SCALE);
         pl->kc = 255;
         f32 dist = my_fmax(10.0f, picked[i]->maxDist / (f32)WORLD_SCALE);
-        pl->kl = (u8)my_fmin(255.0f, my_fmax(1.0f, (1024.0f * 14.0f) / dist));
-        pl->kq = encode_f3dex3_kq(40.0f / (dist * dist));
+        pl->kl = (u8)my_fmin(255.0f, my_fmax(1.0f, (1024.0f * 32.0f) / dist));
+        pl->kq = encode_f3dex3_kq(160.0f / (dist * dist));
         pl->size = 2;
         gSPLight(dl++, (Light *)pl, LIGHT_2 + lightQty + i);
     }
@@ -898,7 +909,8 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
                 dy = gPointLights[i].worldPos[1] - gCurObj->header.gfx.pos[1];
             }
             curDistSq = (dx * dx + dy * dy + dz * dz);
-            if (curDistSq > (gPointLights[i].maxDist * gPointLights[i].maxDist)) continue;
+            f32 objReach = gPointLights[i].maxDist * 1.15f;
+            if (curDistSq > (objReach * objReach)) continue;
             if (numLightsPicked < MAX_POINT_LIGHTS_ACTIVE) {
                 lights[numLightsPicked] = &gPointLights[i];
                 distancesSq[numLightsPicked] = curDistSq;
@@ -962,21 +974,42 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
                 currentLight->l.dir[f] = lights[i]->l.l.dir[f];
             }
         }
-        if (lights[i]->flags & (LIGHT_FLAG_IS_POINT | LIGHT_FLAG_IS_RELATIVE)) {
+        if (lights[i]->flags & LIGHT_FLAG_IS_POINT) {
+#ifdef F3DEX_GBI_3
+            PointLight_t *pl = (PointLight_t *)currentLight;
+            f32 scale = my_fmax(0.0f, 0.1f * (f32)lights[i]->brightness);
+            for (s32 f = 0; f < 3; f++) {
+                u8 finalC = (u8)my_fmin(255.0f, (f32)lights[i]->RGBMultAdd[f] * scale);
+                pl->col[f] = pl->colc[f] = finalC;
+            }
+            pl->pos[0] = (s16)(lights[i]->worldPos[0] / (f32)WORLD_SCALE);
+            pl->pos[1] = (s16)(lights[i]->worldPos[1] / (f32)WORLD_SCALE);
+            pl->pos[2] = (s16)(lights[i]->worldPos[2] / (f32)WORLD_SCALE);
+            pl->kc = 255;
+            f32 dist = my_fmax(10.0f, lights[i]->maxDist / (f32)WORLD_SCALE);
+            pl->kl = (u8)my_fmin(255.0f, my_fmax(1.0f, (1024.0f * 32.0f) / dist));
+            pl->kq = encode_f3dex3_kq(160.0f / (dist * dist));
+            pl->size = 2;
+#else
             f32 lightDist = sqrtf(distancesSq[i]);
             f32 normalized = my_fmin(1.0f, lightDist / (lights[i]->maxDist + 1.0f));
             f32 scale = my_fmax(0.0f, (0.1f * lights[i]->brightness) * (1.0f - (normalized * normalized)));
             for (s32 f = 0; f < 3; f++) {
                 currentLight->l.col[f] = currentLight->l.colc[f] = (u8)(lights[i]->RGBMultAdd[f] * scale);
-                f32 dVal;
-                if (lights[i]->flags & LIGHT_FLAG_IS_RELATIVE) {
-                    f32 targetY = gCurObj->header.gfx.pos[1] + lights[i]->RelativeYLoc;
-                    if (targetY < lights[i]->minY) targetY = lights[i]->minY;
-                    if (targetY > lights[i]->maxY) targetY = lights[i]->maxY;
-                    dVal = (f == 1) ? (targetY - gCurObj->header.gfx.pos[1]) : (lights[i]->worldPos[f] - gCurObj->header.gfx.pos[f]);
-                } else {
-                    dVal = lights[i]->worldPos[f] - gCurObj->header.gfx.pos[f];
-                }
+                f32 dVal = lights[i]->worldPos[f] - gCurObj->header.gfx.pos[f];
+                currentLight->l.dir[f] = (s8)((dVal / (lightDist + 1.0f)) * 126.0f);
+            }
+#endif
+        } else if (lights[i]->flags & LIGHT_FLAG_IS_RELATIVE) {
+            f32 lightDist = sqrtf(distancesSq[i]);
+            f32 normalized = my_fmin(1.0f, lightDist / (lights[i]->maxDist + 1.0f));
+            f32 scale = my_fmax(0.0f, (0.1f * lights[i]->brightness) * (1.0f - (normalized * normalized)));
+            for (s32 f = 0; f < 3; f++) {
+                currentLight->l.col[f] = currentLight->l.colc[f] = (u8)(lights[i]->RGBMultAdd[f] * scale);
+                f32 targetY = gCurObj->header.gfx.pos[1] + lights[i]->RelativeYLoc;
+                if (targetY < lights[i]->minY) targetY = lights[i]->minY;
+                if (targetY > lights[i]->maxY) targetY = lights[i]->maxY;
+                f32 dVal = (f == 1) ? (targetY - gCurObj->header.gfx.pos[1]) : (lights[i]->worldPos[f] - gCurObj->header.gfx.pos[f]);
                 currentLight->l.dir[f] = (s8)((dVal / (lightDist + 1.0f)) * 126.0f);
             }
         }
@@ -1017,7 +1050,17 @@ void addPointLight(struct Object *obj, const u8 rgb[3], f32 maxDist, s32 brightn
 
     for (s32 i = 0; i < 3; i++) {
         l->RGBMultAdd[i] = rgb[i];
-        l->worldPos[i] = obj->header.gfx.pos[i];
+    }
+
+    if (gMarioState != NULL && gMarioState->heldObj == obj && gMarioObject != NULL) {
+        s16 yaw = gMarioObject->header.gfx.angle[1];
+        l->worldPos[0] = gMarioObject->oPosX + sins(yaw) * 40.0f;
+        l->worldPos[1] = gMarioObject->oPosY + 80.0f;
+        l->worldPos[2] = gMarioObject->oPosZ + coss(yaw) * 40.0f;
+    } else {
+        l->worldPos[0] = obj->oPosX;
+        l->worldPos[1] = obj->oPosY;
+        l->worldPos[2] = obj->oPosZ;
     }
     l->maxDist = maxDist;
     l->brightness = brightness;
