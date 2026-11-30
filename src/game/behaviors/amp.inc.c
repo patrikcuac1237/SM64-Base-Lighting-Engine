@@ -26,8 +26,8 @@ s32 canLight = TRUE;
 void AddAmpLight(void) 
 {
     o->oLightColor = 0xFFEE0000;
-    o->oLightMaxDist = 1500.f;
-    o->oLightBrightness = 7.5;
+    o->oLightMaxDist = 1750.f;
+    o->oLightBrightness = 10;
     o->oLightCanOcclude = TRUE;
     
 }

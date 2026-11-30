@@ -20,6 +20,7 @@
 #define LIGHT_FLAG_IS_FLOORED           (1 << 3)
 #define LIGHT_FLAG_IS_RELATIVE          (1 << 4)
 #define LIGHT_FLAG_IS_FLAME             (1 << 5)
+#define LIGHT_FLAG_NO_LEVEL             (1 << 6)
 
 #define MAX_POINT_LIGHTS_ACTIVE 7
 #define MAX_POINT_LIGHTS 100

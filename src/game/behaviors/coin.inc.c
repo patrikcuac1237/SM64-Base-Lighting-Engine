@@ -213,10 +213,6 @@ void spawn_coin_in_formation(s32 index, s32 shape) {
             spawn_object_relative(index, pos[0], pos[1], pos[2], o,
                                   MODEL_YELLOW_COIN, bhvCoinFormationSpawnedCoin);
         newCoin->oCoinSnapToGround = snapToGround;
-        newCoin->oLightColor = 0xFF7F0000;
-        newCoin->oLightBrightness = 10;
-        newCoin->oLightMaxDist = 250;
-        newCoin->oFlags |= OBJ_FLAG_EMIT_LIGHT;
     }
 }
 

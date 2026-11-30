@@ -621,6 +621,7 @@ float my_fmin(float a, float b) {
 
 #ifdef F3DEX_GBI_3
 static Gfx *sLevelPointLightsDl = NULL;
+static Gfx *sDefaultObjLightsDl = NULL;
 
 static u8 encode_f3dex3_kq(f32 quadCoeff) {
     if (quadCoeff <= 0.0f) return 0;
@@ -644,6 +645,9 @@ static Gfx* build_level_point_lights_dl(Vec3f refPos) {
         rgb[1] = (color >> 16) & 0xFF;
         rgb[2] = (color >> 8) & 0xFF;
         addPointLight(hObj, rgb, hObj->oLightMaxDist, hObj->oLightBrightness, TRUE);
+        if (hObj->oLightNoLevel && gPointLightCount > 0) {
+            gPointLights[gPointLightCount - 1].flags |= LIGHT_FLAG_NO_LEVEL;
+        }
     }
 
     struct SceneLight *picked[MAX_POINT_LIGHTS_ACTIVE];
@@ -654,7 +658,8 @@ static Gfx* build_level_point_lights_dl(Vec3f refPos) {
     if (maxAllowed > MAX_POINT_LIGHTS_ACTIVE) maxAllowed = MAX_POINT_LIGHTS_ACTIVE;
 
     for (s32 i = 0; i < gPointLightCount; i++) {
-        if (!(gPointLights[i].flags & LIGHT_FLAG_IS_POINT)) continue;
+        if (gPointLights[i].flags & LIGHT_FLAG_NO_LEVEL) continue;
+        if (!(gPointLights[i].flags & (LIGHT_FLAG_IS_POINT | LIGHT_FLAG_IS_RELATIVE))) continue;
         f32 dx = (f32)gPointLights[i].worldPos[0] - refPos[0];
         f32 dy = (f32)gPointLights[i].worldPos[1] - refPos[1];
         f32 dz = (f32)gPointLights[i].worldPos[2] - refPos[2];
@@ -673,8 +678,9 @@ static Gfx* build_level_point_lights_dl(Vec3f refPos) {
         }
     }
 
-    Gfx *dlHead = alloc_display_list(sizeof(Gfx) * (numPicked + 5));
+    Gfx *dlHead = alloc_display_list(sizeof(Gfx) * (numPicked + 6));
     Gfx *dl = dlHead;
+    gSPMatrix(dl++, VIRTUAL_TO_PHYSICAL(&gCameraTransform), G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
     gSPNumLights(dl++, NUMLIGHTS_1 + numPicked);
     Light *lvlZeroDir = (Light *)alloc_display_list(sizeof(Light));
     bzero(lvlZeroDir, sizeof(Light));
@@ -683,19 +689,25 @@ static Gfx* build_level_point_lights_dl(Vec3f refPos) {
     for (s32 i = 0; i < numPicked; i++) {
         PointLight_t *pl = (PointLight_t *)alloc_display_list(sizeof(PointLight_t));
         bzero(pl, sizeof(PointLight_t));
-        f32 scale = my_fmax(0.0f, 0.1f * (f32)picked[i]->brightness);
+        f32 scale = my_fmax(0.0f, 0.18f * (f32)picked[i]->brightness);
         for (s32 c = 0; c < 3; c++) {
             u8 finalC = (u8)my_fmin(255.0f, (f32)picked[i]->RGBMultAdd[c] * scale);
             pl->col[c] = finalC;
             pl->colc[c] = finalC;
         }
-        pl->pos[0] = (s16)(picked[i]->worldPos[0] / WORLD_SCALE);
-        pl->pos[1] = (s16)(picked[i]->worldPos[1] / WORLD_SCALE);
-        pl->pos[2] = (s16)(picked[i]->worldPos[2] / WORLD_SCALE);
+        f32 lightY = (f32)picked[i]->worldPos[1];
+        if (picked[i]->flags & LIGHT_FLAG_IS_RELATIVE) {
+            lightY = refPos[1] + (f32)picked[i]->RelativeYLoc;
+            if (lightY < (f32)picked[i]->minY) lightY = (f32)picked[i]->minY;
+            if (lightY > (f32)picked[i]->maxY) lightY = (f32)picked[i]->maxY;
+        }
+        pl->pos[0] = (s16)(picked[i]->worldPos[0] / (f32)WORLD_SCALE);
+        pl->pos[1] = (s16)(lightY / (f32)WORLD_SCALE);
+        pl->pos[2] = (s16)(picked[i]->worldPos[2] / (f32)WORLD_SCALE);
         pl->kc = 128;
         f32 dist = my_fmax(10.0f, picked[i]->maxDist / (f32)WORLD_SCALE);
         pl->kl = 0;
-        pl->kq = encode_f3dex3_kq(240.0f / (dist * dist));
+        pl->kq = encode_f3dex3_kq(220.0f / (dist * dist));
         pl->size = 2;
         gSPLight(dl++, (Light *)pl, LIGHT_2 + lightQty + i);
     }
@@ -727,6 +739,10 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
     s32 currentFloorType = (gCurObj->floor != NULL) ? (s32)gCurObj->floor->type : -1;
     s16 lightID = (currentFloorType != -1) ? (currentFloorType & 0xFF) : -1;
 
+    if (gCurObj != gMarioObject && gCurObj->header.gfx.cameraToObject[2] < -5000.0f && sDefaultObjLightsDl != NULL) {
+        return sDefaultObjLightsDl;
+    }
+
     f32 distanceFade = 1.0f;
     if (gUseCameraLightAsPointLight && camLightMaxDist > 0.0f) {
         f32 dx = camera_pos[0] - gCurObj->header.gfx.pos[0];
@@ -749,10 +765,31 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
     
     struct Surface *shadowSurf = NULL;
     f32 shadowHeight = FLOOR_LOWER_LIMIT;
+    f32 waterLevel = FLOOR_LOWER_LIMIT;
     gCurObj->oShadowTarget = 0.0f;
 
+    u8 movedSinceCache = (!gCurObj->oLightCacheValid
+        || absi((s32)(gCurObj->oPosX - gCurObj->oLightCachePos[0])) >= 2
+        || absi((s32)(gCurObj->oPosY - gCurObj->oLightCachePos[1])) >= 2
+        || absi((s32)(gCurObj->oPosZ - gCurObj->oLightCachePos[2])) >= 2);
+
+    if (movedSinceCache) {
+        shadowHeight = find_shadow_level((s32)gCurObj->oPosX, (s32)gCurObj->oPosY + 150, (s32)gCurObj->oPosZ, &shadowSurf);
+        waterLevel = find_water_level(gCurObj->oPosX, gCurObj->oPosZ);
+        gCurObj->oCachedShadowSurf = shadowSurf;
+        gCurObj->oCachedShadowHeight = shadowHeight;
+        gCurObj->oCachedWaterLevel = waterLevel;
+        gCurObj->oLightCachePos[0] = gCurObj->oPosX;
+        gCurObj->oLightCachePos[1] = gCurObj->oPosY;
+        gCurObj->oLightCachePos[2] = gCurObj->oPosZ;
+        gCurObj->oLightCacheValid = TRUE;
+    } else {
+        shadowSurf = gCurObj->oCachedShadowSurf;
+        shadowHeight = gCurObj->oCachedShadowHeight;
+        waterLevel = gCurObj->oCachedWaterLevel;
+    }
+
     // 1. Detección de volumen de sombra
-    shadowHeight = find_shadow_level((s32)gCurObj->oPosX, (s32)gCurObj->oPosY + 150, (s32)gCurObj->oPosZ, &shadowSurf);
     if (!(gCurrLevelNum == LEVEL_LLL && gCurrAreaIndex == 2)) {
         if (shadowSurf != NULL && gCurObj->oPosY < shadowHeight) {
             if ((((shadowSurf->type >> 12) & 0xF) == 0) && (((shadowSurf->type >> 4) & 0xF) == 0)) {
@@ -765,7 +802,6 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
     }
 
     // 2. Detección de Agua (Activa la sombra base)
-    f32 waterLevel = find_water_level(gCurObj->oPosX, gCurObj->oPosZ);
     u8 isUnderwater = ((gCurObj->oPosY + 100) < waterLevel);
     if (isUnderwater) gCurObj->oShadowTarget = 1.0f; 
 
@@ -898,9 +934,12 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
             continue;
         }
         if (gPointLights[i].flags & (LIGHT_FLAG_IS_POINT | LIGHT_FLAG_IS_RELATIVE)) {
-            f32 curDistSq;
+            f32 maxD = gPointLights[i].maxDist;
             f32 dx = gPointLights[i].worldPos[0] - gCurObj->header.gfx.pos[0];
+            if (dx > maxD || dx < -maxD) continue;
             f32 dz = gPointLights[i].worldPos[2] - gCurObj->header.gfx.pos[2];
+            if (dz > maxD || dz < -maxD) continue;
+            f32 curDistSq;
             f32 dy;
             if (gPointLights[i].flags & LIGHT_FLAG_IS_RELATIVE) {
                 f32 testY = gCurObj->header.gfx.pos[1] + gPointLights[i].RelativeYLoc;
@@ -935,6 +974,12 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
         LightQuantity = 1;
     }
     
+    if (numLightsPicked == 0 && currentObjShadowOpacity == 0.0f && gCurObj->oDeepDarknessLerp == 0.0f && distanceFade >= 0.999f) {
+        if (sDefaultObjLightsDl != NULL) {
+            return sDefaultObjLightsDl;
+        }
+    }
+
     pointLightsDlHead = pointLightsDl = alloc_display_list(sizeof(Gfx) * (numLightsPicked + 8));
     gSPNumLights(pointLightsDl++, NUMLIGHTS_1 + LightQuantity + numLightsPicked);
 
@@ -1025,6 +1070,9 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
 
     gSPLight(pointLightsDl++, &WorldLight->a, LIGHT_2 + LightQuantity + numLightsPicked);
     gSPEndDisplayList(pointLightsDl);
+    if (numLightsPicked == 0 && currentObjShadowOpacity == 0.0f && gCurObj->oDeepDarknessLerp == 0.0f && distanceFade >= 0.999f) {
+        sDefaultObjLightsDl = pointLightsDlHead;
+    }
     return pointLightsDlHead;
 }
 
@@ -1060,7 +1108,7 @@ void addPointLight(struct Object *obj, const u8 rgb[3], f32 maxDist, s32 brightn
         l->worldPos[2] = gMarioObject->oPosZ + coss(yaw) * 40.0f;
     } else {
         l->worldPos[0] = obj->oPosX;
-        l->worldPos[1] = obj->oPosY;
+        l->worldPos[1] = obj->oPosY + 50;
         l->worldPos[2] = obj->oPosZ;
     }
     l->maxDist = maxDist;
@@ -1173,7 +1221,8 @@ struct PositionedLightConfig {
     s16 relativeYloc; 
     s16 minY;
     s16 maxY;
-    u8 isRelative; 
+    u8 isRelative;
+    u8 noLevelLight;
 };
 
 static const struct PositionedLightConfig sGlobalLightTable[] = {
@@ -1319,6 +1368,9 @@ void setup_lights_per_level(void) {
                 );
             } else {
                 addPositionedLight((f32 *)l->pos, l->rgb, l->range, l->intensity);
+            }
+            if (l->noLevelLight && gPointLightCount > 0) {
+                gPointLights[gPointLightCount - 1].flags |= LIGHT_FLAG_NO_LEVEL;
             }
         }
     }
@@ -1501,12 +1553,13 @@ void geo_process_camera(struct GraphNodeCamera *node) {
     {
         gSPLight(gDisplayListHead++, &camLight.l[0], LIGHT_2);
     }
-#ifdef F3DEX_GBI_3
-    sLevelPointLightsDl = build_level_point_lights_dl(node->focus);
-#endif
     if (node->fnNode.node.children != 0) {
         gCurGraphNodeCamera = node;
         node->matrixPtr = &gCameraTransform;
+#ifdef F3DEX_GBI_3
+        sDefaultObjLightsDl = NULL;
+        sLevelPointLightsDl = build_level_point_lights_dl((gMarioObject != NULL) ? gMarioObject->header.gfx.pos : node->focus);
+#endif
         geo_process_node_and_siblings(node->fnNode.node.children);
         gCurGraphNodeCamera = NULL;
     }
@@ -1997,11 +2050,16 @@ void geo_process_object(struct Object *node) {
         if (node->header.gfx.animInfo.curAnim != NULL) {
             geo_set_animation_globals(&node->header.gfx.animInfo, (node->header.gfx.node.flags & GRAPH_RENDER_HAS_ANIMATION) != 0);
         }
-        node->floorHeight = find_floor(node->oPosX, node->oPosY, node->oPosZ, &node->floor);
-
-        if (obj_is_in_view(&node->header.gfx)) {            
+        Gfx *pointLightsDl = NULL;
+        if (obj_is_in_view(&node->header.gfx)) {
+            if (!node->oLightCacheValid || node->floor == NULL
+                || absi((s32)(node->oPosX - node->oLightCachePos[0])) >= 2
+                || absi((s32)(node->oPosY - node->oLightCachePos[1])) >= 2
+                || absi((s32)(node->oPosZ - node->oLightCachePos[2])) >= 2) {
+                node->floorHeight = find_floor(node->oPosX, node->oPosY, node->oPosZ, &node->floor);
+            }            
             // Create the displaylist to set the active point lights
-            Gfx* pointLightsDl = createPointLightsDl(node);
+            pointLightsDl = createPointLightsDl(node);
 
             // Put the lights on every layer, this can be optimized in the future
             // It will require some geolayout command to specify which layers this object uses
@@ -2027,11 +2085,11 @@ void geo_process_object(struct Object *node) {
                 geo_process_node_and_siblings(node->header.gfx.node.children);
             }
         }
-        Gfx* resetLightsDl = createResetLightsDl();
-    
-        // Lo aplicamos a todas las capas para limpiar el estado del RSP
-        for (i = LAYER_FORCE; i <= LAYER_TRANSPARENT_INTER; i++) {
-            geo_append_display_list(resetLightsDl, i);
+        if (pointLightsDl != sDefaultObjLightsDl) {
+            Gfx* resetLightsDl = createResetLightsDl();
+            for (i = LAYER_OPAQUE; i <= LAYER_TRANSPARENT_DECAL; i++) {
+                geo_append_display_list(resetLightsDl, i);
+            }
         }
         if (node->header.gfx.areaIndex == gCurGraphNodeRoot->areaIndex) {
 

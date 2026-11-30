@@ -333,6 +333,9 @@ s32 update_objects_starting_at(struct ObjectNode *objList, struct ObjectNode *fi
         if ((obj->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) || (gMarioState->heldObj == obj)) {
             addPointLight((obj->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) ? obj : gMarioState->heldObj, 
                           RGBMultAdd, obj->oLightMaxDist, obj->oLightBrightness, TRUE);
+            if (obj->oLightNoLevel && gPointLightCount > 0) {
+                gPointLights[gPointLightCount - 1].flags |= LIGHT_FLAG_NO_LEVEL;
+            }
         }
     }
 }
@@ -748,11 +751,24 @@ void addCurrentPointLight(s32 rgb, s16 maxDist, s16 brightness, s16 canOcclude)
     o->oLightMaxDist = maxDist;
     o->oLightBrightness = brightness;
     o->oLightCanOcclude = canOcclude;
+    o->oLightNoLevel = FALSE;
+}
+
+void addCurrentPointLightNoLevel(s32 rgb, s16 maxDist, s16 brightness, s16 canOcclude)
+{
+    addCurrentPointLight(rgb, maxDist, brightness, canOcclude);
+    o->oLightNoLevel = TRUE;
 }
 
 void AddStarLight(void)
 {
-    if (o->header.gfx.sharedChild == gLoadedGraphNodes[MODEL_STAR]) {addCurrentPointLight(0xFFF03C00, 1500.f, 10, TRUE);}
+    if (o->header.gfx.sharedChild == gLoadedGraphNodes[MODEL_STAR]) 
+    {
+        addCurrentPointLight(0xffd81700, 1500.f, 10, TRUE);
+    } else if (o->header.gfx.sharedChild == gLoadedGraphNodes[MODEL_TRANSPARENT_STAR])
+    {
+        addCurrentPointLight(0x0d25ff00, 1500.f, 10, TRUE);
+    }
 }
 
 void Add1UpLight(void)

@@ -1349,6 +1349,7 @@ os16112*/
 #define /*0x1A4*/ oLightBrightness            OBJECT_FIELD_S16(0x47, 0)
 #define /*0x1A6*/ oLightMaxDist               OBJECT_FIELD_S16(0x47, 1)
 #define /*0x098*/ oLightCanOcclude            OBJECT_FIELD_S16(0x04, 0)
+#define /*0x09A*/ oLightNoLevel               OBJECT_FIELD_S16(0x04, 1)
 #define /*     */ oLightType                  OBJECT_FIELD_S32(0x34)
 
 #endif // OBJECT_FIELDS_H

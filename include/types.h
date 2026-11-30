@@ -363,6 +363,11 @@ struct Object {
     f32 oDeepDarknessLerp;
     f32 oLightOpacity;
     f32 oTimerAccumulator;
+    Vec3f oLightCachePos;
+    struct Surface *oCachedShadowSurf;
+    f32 oCachedShadowHeight;
+    f32 oCachedWaterLevel;
+    u8 oLightCacheValid;
 #ifdef PUPPYLIGHTS
     struct PuppyLight puppylight;
 #endif
