@@ -14,7 +14,7 @@ const GeoLayout castle_grounds_geo_00073C[] = {
          GEO_OPEN_NODE(),
             GEO_CAMERA(CAMERA_MODE_FREE_ROAM, 0, 1500, 2500, 0, 1500, -12000, geo_camera_main),
             GEO_OPEN_NODE(),
-               GEO_DISPLAY_LIST(LAYER_ALPHA, test_skinned_mesh_layer_4_with_revert),
+		         GEO_DISPLAY_LIST(LAYER_ALPHA, test_skinned_mesh_layer_4_with_revert),
                GEO_ASM(0, geo_exec_castle_grounds_shadows),
                GEO_ASM(0, geo_exec_castle_grounds_water_shadows),
                GEO_RENDER_OBJ(),

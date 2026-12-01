@@ -1,6 +1,6 @@
 void scroll_test_skinned_mesh_layer_5_vtx_1() {
 	int i = 0;
-	int count = 36;
+	int count = 21;
 	int width = 64 * 0x20;
 
 	static int currentX = 0;

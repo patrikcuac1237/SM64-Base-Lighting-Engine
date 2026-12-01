@@ -9628,11 +9628,11 @@ Vtx CCMountain_skinned_001_mesh_layer_1_vtx_2[465] = {
 	{{ {574, 3243, -793}, 0, {114, 980}, {78, 98, 22, 250} }},
 	{{ {590, 3222, -1106}, 0, {1004, -1424}, {73, 104, 253, 1} }},
 	{{ {350, 3282, -827}, 0, {-750, -200}, {4, 122, 34, 148} }},
-	{{ {251, 3407, -1752}, 0, {878, 1964}, {78, 100, 253, 195} }},
-	{{ {129, 3442, -1811}, 0, {266, 1280}, {14, 108, 191, 47} }},
-	{{ {159, 3479, -1743}, 0, {338, 1976}, {33, 123, 255, 65} }},
-	{{ {73, 3457, -1739}, 0, {-16, 1964}, {225, 123, 2, 70} }},
-	{{ {131, 3441, -1668}, 0, {228, 2704}, {20, 109, 63, 137} }},
+	{{ {251, 3407, -1752}, 0, {878, 1964}, {78, 100, 253, 101} }},
+	{{ {129, 3442, -1811}, 0, {266, 1280}, {14, 108, 191, 101} }},
+	{{ {159, 3479, -1743}, 0, {338, 1976}, {33, 123, 255, 255} }},
+	{{ {73, 3457, -1739}, 0, {-16, 1964}, {225, 123, 2, 101} }},
+	{{ {131, 3441, -1668}, 0, {228, 2704}, {20, 109, 63, 101} }},
 	{{ {-2558, -4350, -2455}, 0, {7930, 1964}, {77, 66, 180, 99} }},
 	{{ {-2558, -1841, -2454}, 0, {8628, -7952}, {56, 194, 160, 99} }},
 	{{ {-1910, -1939, -2482}, 0, {7318, -7931}, {251, 0, 129, 99} }},
@@ -11063,7 +11063,7 @@ Gfx CCMountain_skinned_001_mesh_layer_1_tri_11[] = {
 	gsSPEndDisplayList(),
 };
 
-Vtx CCMountain_skinned_001_mesh_layer_7_vtx_cull[8] = {
+Vtx CCMountain_skinned_001_mesh_layer_6_vtx_cull[8] = {
 	{{ {-6423, -5164, 6654}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-6423, 5632, 6654}, 0, {0, 0}, {0, 0, 0, 0} }},
 	{{ {-6423, 5632, -5375}, 0, {0, 0}, {0, 0, 0, 0} }},
@@ -11074,7 +11074,7 @@ Vtx CCMountain_skinned_001_mesh_layer_7_vtx_cull[8] = {
 	{{ {6537, -5164, -5375}, 0, {0, 0}, {0, 0, 0, 0} }},
 };
 
-Vtx CCMountain_skinned_001_mesh_layer_7_vtx_0[44] = {
+Vtx CCMountain_skinned_001_mesh_layer_6_vtx_0[44] = {
 	{{ {-5893, -1739, 1197}, 0, {1989, 8233}, {50, 72, 100, 225} }},
 	{{ {-5632, -1739, 680}, 0, {6187, -129}, {50, 72, 100, 225} }},
 	{{ {-6151, -1739, 680}, 0, {-2175, -129}, {50, 72, 100, 225} }},
@@ -11121,8 +11121,8 @@ Vtx CCMountain_skinned_001_mesh_layer_7_vtx_0[44] = {
 	{{ {2360, 2561, -1507}, 0, {3978, 3978}, {50, 72, 100, 225} }},
 };
 
-Gfx CCMountain_skinned_001_mesh_layer_7_tri_0[] = {
-	gsSPVertex(CCMountain_skinned_001_mesh_layer_7_vtx_0 + 0, 44, 0),
+Gfx CCMountain_skinned_001_mesh_layer_6_tri_0[] = {
+	gsSPVertex(CCMountain_skinned_001_mesh_layer_6_vtx_0 + 0, 44, 0),
 	gsSP2Triangles(0, 1, 2, 0, 3, 4, 5, 0),
 	gsSP2Triangles(6, 7, 8, 0, 9, 10, 11, 0),
 	gsSP2Triangles(12, 13, 14, 0, 15, 16, 17, 0),
@@ -11135,7 +11135,7 @@ Gfx CCMountain_skinned_001_mesh_layer_7_tri_0[] = {
 	gsSPEndDisplayList(),
 };
 
-Vtx CCMountain_skinned_001_mesh_layer_7_vtx_1[32] = {
+Vtx CCMountain_skinned_001_mesh_layer_6_vtx_1[32] = {
 	{{ {1775, -4605, 4425}, 0, {-16, 1964}, {255, 255, 255, 194} }},
 	{{ {1786, -4605, 4136}, 0, {974, -16}, {255, 255, 255, 225} }},
 	{{ {1636, -4605, 4275}, 0, {-16, -16}, {255, 255, 255, 225} }},
@@ -11170,8 +11170,8 @@ Vtx CCMountain_skinned_001_mesh_layer_7_vtx_1[32] = {
 	{{ {2163, 1632, 1460}, 0, {-16, -16}, {255, 255, 255, 225} }},
 };
 
-Gfx CCMountain_skinned_001_mesh_layer_7_tri_1[] = {
-	gsSPVertex(CCMountain_skinned_001_mesh_layer_7_vtx_1 + 0, 32, 0),
+Gfx CCMountain_skinned_001_mesh_layer_6_tri_1[] = {
+	gsSPVertex(CCMountain_skinned_001_mesh_layer_6_vtx_1 + 0, 32, 0),
 	gsSP2Triangles(0, 1, 2, 0, 0, 3, 1, 0),
 	gsSP2Triangles(4, 5, 6, 0, 4, 7, 5, 0),
 	gsSP2Triangles(8, 9, 10, 0, 8, 11, 9, 0),
@@ -11841,14 +11841,15 @@ Gfx mat_revert_CCMountain__13_layer1[] = {
 Gfx mat_CCMountain__14[] = {
 	gsSPClearGeometryMode(G_LIGHTING),
 	gsDPPipeSync(),
-	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0),
+	gsDPSetCombineLERP(TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, TEXEL0, TEXEL0, 0, PRIMITIVE, 0, 0, 0, 0, TEXEL0),
 	gsDPSetAlphaDither(G_AD_NOISE),
 	gsSPTexture(65535, 65535, 0, 0, 1),
+	gsDPSetPrimColor(0, 0, 0, 0, 0, 255),
 	gsDPSetTextureImage(G_IM_FMT_RGBA, G_IM_SIZ_16b_LOAD_BLOCK, 1, CCMountain_ccm_textures_09000_ia16_rgba16),
 	gsDPSetTile(G_IM_FMT_RGBA, G_IM_SIZ_16b_LOAD_BLOCK, 0, 0, 7, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0),
 	gsDPLoadBlock(7, 0, 0, 2047, 256),
-	gsDPSetTile(G_IM_FMT_RGBA, G_IM_SIZ_16b, 8, 0, 0, 0, G_TX_WRAP | G_TX_MIRROR, 6, 0, G_TX_WRAP | G_TX_MIRROR, 5, 0),
-	gsDPSetTileSize(0, 0, 0, 124, 252),
+	gsDPSetTile(G_IM_FMT_RGBA, G_IM_SIZ_16b, 8, 0, 0, 0, G_TX_WRAP | G_TX_MIRROR, 6, 15, G_TX_WRAP | G_TX_MIRROR, 5, 15),
+	gsDPSetTileSize(0, 0, 252, 124, 252),
 	gsSPEndDisplayList(),
 };
 
@@ -11912,7 +11913,7 @@ Gfx mat_revert_CCMountain__16_layer1[] = {
 };
 
 Gfx mat_CCMountain_WATER[] = {
-	gsSPClearGeometryMode(G_LIGHTING | G_CULL_BACK),
+	gsSPClearGeometryMode(G_CULL_BACK | G_LIGHTING),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, TEXEL0, 0, PRIMITIVE, 0, TEXEL0, 0, SHADE, 0, TEXEL0, 0, PRIMITIVE, 0),
 	gsDPSetAlphaDither(G_AD_NOISE),
@@ -11927,7 +11928,7 @@ Gfx mat_CCMountain_WATER[] = {
 };
 
 Gfx mat_revert_CCMountain_WATER[] = {
-	gsSPSetGeometryMode(G_LIGHTING | G_CULL_BACK),
+	gsSPSetGeometryMode(G_CULL_BACK | G_LIGHTING),
 	gsDPPipeSync(),
 	gsDPSetAlphaDither(G_AD_DISABLE),
 	gsSPEndDisplayList(),
@@ -11992,16 +11993,16 @@ Gfx CCMountain_skinned_001_mesh_layer_1[] = {
 	gsSPEndDisplayList(),
 };
 
-Gfx CCMountain_skinned_001_mesh_layer_7[] = {
+Gfx CCMountain_skinned_001_mesh_layer_6[] = {
 	gsSPClearGeometryMode(G_LIGHTING),
-	gsSPVertex(CCMountain_skinned_001_mesh_layer_7_vtx_cull + 0, 8, 0),
+	gsSPVertex(CCMountain_skinned_001_mesh_layer_6_vtx_cull + 0, 8, 0),
 	gsSPSetGeometryMode(G_LIGHTING),
 	gsSPCullDisplayList(0, 7),
 	gsSPDisplayList(mat_CCMountain__3),
-	gsSPDisplayList(CCMountain_skinned_001_mesh_layer_7_tri_0),
+	gsSPDisplayList(CCMountain_skinned_001_mesh_layer_6_tri_0),
 	gsSPDisplayList(mat_revert_CCMountain__3),
 	gsSPDisplayList(mat_CCMountain__14),
-	gsSPDisplayList(CCMountain_skinned_001_mesh_layer_7_tri_1),
+	gsSPDisplayList(CCMountain_skinned_001_mesh_layer_6_tri_1),
 	gsSPDisplayList(mat_revert_CCMountain__14),
 	gsSPEndDisplayList(),
 };
@@ -12048,7 +12049,7 @@ Gfx CCMountain_final_revert_mesh_layer_1[] = {
 	gsSPEndDisplayList(),
 };
 
-Gfx CCMountain_final_revert_mesh_layer_7[] = {
+Gfx CCMountain_final_revert_mesh_layer_6[] = {
 	gsDPPipeSync(),
 	gsSPSetGeometryMode(G_LIGHTING),
 	gsSPClearGeometryMode(G_TEXTURE_GEN),

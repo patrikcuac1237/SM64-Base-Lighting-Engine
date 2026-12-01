@@ -773,5 +773,5 @@ void AddStarLight(void)
 
 void Add1UpLight(void)
 {
-    addCurrentPointLight(0x7FF0C800, 250, 7, TRUE);
+    addCurrentPointLight(0x3FF08800, 250, 7, TRUE);
 }

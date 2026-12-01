@@ -368,6 +368,9 @@ struct Object {
     f32 oCachedShadowHeight;
     f32 oCachedWaterLevel;
     u8 oLightCacheValid;
+    f32 oFloorLightColor[3];
+    f32 oFloorLightMaxDist;
+    u8 oFloorLightInit;
 #ifdef PUPPYLIGHTS
     struct PuppyLight puppylight;
 #endif
