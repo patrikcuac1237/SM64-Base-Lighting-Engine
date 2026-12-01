@@ -3209,7 +3209,9 @@ const BehaviorScript bhvSparkle[] = {
 
 const BehaviorScript bhvSparkleSpawn[] = {
     BEGIN(OBJ_LIST_UNIMPORTANT),
-    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_EMIT_LIGHT),
+    SET_LIGHT_COLOR(0xFF,0xA0,0x00),
+    SET_LIGHT_FALLOFF(10, 1000),
     BEGIN_LOOP(),
         CALL_NATIVE(bhv_sparkle_spawn_loop),
     END_LOOP(),
