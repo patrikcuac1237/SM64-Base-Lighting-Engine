@@ -25,6 +25,7 @@ const GeoLayout castle_courtyard_geo_000218[] = {
                GEO_ASM(ENVFX_MODE_NONE, geo_envfx_main),
                GEO_SCENE_LIGHT(LIGHT_TYPE_DIRECTIONAL, 255, 255, 255, 0, 90, 45),
                GEO_SCENE_LIGHT(LIGHT_TYPE_AMBIENT, 80, 80, 80, 0, 0, 0),
+               GEO_SCENE_LIGHT(LIGHT_TYPE_CAMERA, 25, 25, 25, 0, 0, 0),
             GEO_CLOSE_NODE(),
          GEO_CLOSE_NODE(),
       GEO_CLOSE_NODE(),

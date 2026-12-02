@@ -371,6 +371,10 @@ struct Object {
     f32 oFloorLightColor[3];
     f32 oFloorLightMaxDist;
     u8 oFloorLightInit;
+    f32 oVolLightColor[3];
+    f32 oVolLightPos[3];
+    f32 oVolLightMaxDist;
+    u8 oVolLightInit;
 #ifdef PUPPYLIGHTS
     struct PuppyLight puppylight;
 #endif

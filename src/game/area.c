@@ -81,9 +81,10 @@ u8 sSpawnTypeFromWarpBhv[] = {
 };
 
 Vp gViewport = { {
-    { 640, 480, 511, 0 },
-    { 640, 480, 511, 0 },
+    { 640, -480, G_NEW_MAXZ / 2, 0 }, // vscale: Y negativo (-480), Z = G_NEW_MAXZ / 2
+    { 640,  480, G_NEW_MAXZ / 2, 0 }, // vtrans: Y positivo (+480), Z = G_NEW_MAXZ / 2
 } };
+
 
 #if MULTILANG
 const char *gNoControllerMsg[] = {

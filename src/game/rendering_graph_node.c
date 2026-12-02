@@ -623,7 +623,7 @@ float my_fmin(float a, float b) {
 #ifdef F3DEX_GBI_3
 static Gfx *sLevelPointLightsDl = NULL;
 static Gfx *sDefaultObjLightsDl = NULL;
-static Light sZeroDummyLight;
+static PointLight_t sZeroDummyPointLight = { {0, 0, 0}, 0, {0, 0, 0}, 0, {-32000, -32000, -32000}, 128, 0, 255, 0 };
 
 static u8 encode_f3dex3_kq(f32 quadCoeff) {
     if (quadCoeff <= 0.0f) return 0;
@@ -659,8 +659,8 @@ static Gfx* build_level_point_lights_dl(Vec3f refPos) {
         if (hObj->oLightNoLevel && gPointLightCount > 0) gPointLights[gPointLightCount - 1].flags |= LIGHT_FLAG_NO_LEVEL;
     }
 
-    struct SceneLight *picked[7];
-    f32 distancesSq[7];
+    struct SceneLight *picked[8];
+    f32 distancesSq[8];
     s32 numPicked = 0, maxIdx = 0;
     s32 camLvlSlot = (gUseCameraLightAsPointLight && camLightMaxDist > 0.0f) ? 1 : 0;
     s32 maxAllowed = 8 - camLvlSlot;
@@ -699,10 +699,9 @@ static Gfx* build_level_point_lights_dl(Vec3f refPos) {
     Gfx *dlHead = alloc_display_list(sizeof(Gfx) * 16);
     Gfx *dl = dlHead;
     gDPSetEnvColor(dl++, RGBAmbient[0], RGBAmbient[1], RGBAmbient[2], 255);
-    gSPSetGeometryMode(dl++, G_POINT_LIGHTING);
-    gSPMatrix(dl++, VIRTUAL_TO_PHYSICAL(&gCameraTransform), G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
-    gSPNumLights(dl++, NUMLIGHTS_9);
-    gSPLight(dl++, &sZeroDummyLight, LIGHT_1);
+    //gSPMatrix(dl++, VIRTUAL_TO_PHYSICAL(&gCameraTransform), G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+    gSPNumLights(dl++, NUMLIGHTS_9 | ENABLE_POINT_LIGHTS);
+    gSPLight(dl++, (Light *)&sZeroDummyPointLight, LIGHT_1);
 
     s32 slotIdx = 2;
     for (s32 i = 0; i < numPicked; i++) {
@@ -734,7 +733,7 @@ static Gfx* build_level_point_lights_dl(Vec3f refPos) {
         setup_f3dex3_point_attenuation(camPl, camLightMaxDist);
         gSPLight(dl++, (Light *)camPl, slotIdx++);
     }
-    while (slotIdx <= LIGHT_9) gSPLight(dl++, &sZeroDummyLight, slotIdx++);
+    while (slotIdx <= LIGHT_9) gSPLight(dl++, (Light *)&sZeroDummyPointLight, slotIdx++);
 
     Ambient *lvlDirColorAmb = (Ambient *)alloc_display_list(sizeof(Ambient));
     bzero(lvlDirColorAmb, sizeof(Ambient));
@@ -749,6 +748,39 @@ Vec3f camera_pos;
 /**
  * Creates a displaylist to set the active point lights closest to a given location
  */
+struct VolumeLightConfig {
+    s16 levelNum;    // ID del nivel
+    s16 areaIndex;   // ID del área
+    s16 volumeID;    // El ID que debe tener el volumen ((shadowSurf->type >> 4) & 0xF)
+    u8 rgb[3];       // Color de la Point Light de volumen
+    Vec3s minPos;    // Límites mínimos {minX, minY, minZ}
+    Vec3s maxPos;    // Límites máximos {maxX, maxY, maxZ}
+    Vec3s offsetPos; // Desplazamiento desde el objeto {offX, offY, offZ}
+    f32 maxDist;     // Radio máximo (falloff)
+};
+
+static const struct VolumeLightConfig sVolumeLightTable[] = {
+    { LEVEL_CASTLE_GROUNDS, 1, 2, {0xFF, 0xFF, 0xFF}, {-550, 750, -2000}, {550, 750, -2000}, {0, 0, 0}, 2500.0f },
+    { LEVEL_CASTLE,         1, 1, {0xFF, 0xFF, 0xFF}, {-32000, -32000, -32000}, {32000, 32000, 32000}, {0, 180,   0}, 800.0f },
+    { LEVEL_CASTLE,         1, 2, {0xFF, 0xFF, 0xFF}, {-32000, -32000, -32000}, {32000, 32000, 32000}, {0,  90,   0}, 800.0f },
+    { LEVEL_CASTLE,         1, 3, {0xFF, 0xFF, 0xFF}, {-32000, -32000, -32000}, {32000, 32000, 32000}, {0, 180,   0}, 800.0f },
+    { LEVEL_CASTLE,         1, 4, {0xFF, 0xFF, 0xFF}, {-32000, -32000, -32000}, {32000, 32000, 32000}, {0, 180,   0}, 800.0f },
+    { LEVEL_CASTLE,         1, 5, {0xFF, 0xFF, 0xFF}, {-32000, -32000, -32000}, {32000, 32000, 32000}, {0, 180,   0}, 800.0f },
+    { LEVEL_LLL,            1, 2, {0xFF, 0x1E, 0x00}, {-32000, -32000, -32000}, {32000, 32000, 32000}, {0, -120,  0}, 800.0f },
+    { 0, 0, 0, {0}, {0}, {0}, {0}, 0.0f }
+};
+
+static const struct VolumeLightConfig *find_volume_light_config(s16 volumeID) {
+    if (volumeID <= 0) return NULL;
+    s32 tableSize = sizeof(sVolumeLightTable) / sizeof(struct VolumeLightConfig);
+    for (s32 i = 0; i < tableSize; i++) {
+        const struct VolumeLightConfig *cfg = &sVolumeLightTable[i];
+        if (cfg->volumeID == 0) break;
+        if (cfg->levelNum == gCurrLevelNum && cfg->areaIndex == gCurrAreaIndex && cfg->volumeID == volumeID) return cfg;
+    }
+    return NULL;
+}
+
 Gfx* createPointLightsDl(struct Object *gCurObj) {
     Gfx *pointLightsDlHead, *pointLightsDl;
     struct SceneLight *lights[MAX_POINT_LIGHTS_ACTIVE];
@@ -761,9 +793,7 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
     s32 currentFloorType = (gCurObj->floor != NULL) ? (s32)gCurObj->floor->type : -1;
     s16 lightID = (currentFloorType != -1) ? (currentFloorType & 0xFF) : -1;
 
-    if (gCurObj != gMarioObject && gCurObj->header.gfx.cameraToObject[2] < -3200.0f && sDefaultObjLightsDl != NULL) {
-        return sDefaultObjLightsDl;
-    }
+
 
 
     
@@ -908,21 +938,32 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
     f32 targetFloorMaxDist = 200.0f;
     u8 foundFloorLight = FALSE;
 
-    // --- Bucle de Point Lights ---
-    for (s32 i = 0; i < gPointLightCount; i++) {
-        if (gPointLights[i].flags & LIGHT_FLAG_IS_DIRECTIONAL) {
-            if (shadowSurf != NULL && gCurObj->oPosY < shadowHeight) {
-                u8 floorLight = ((shadowSurf->type >> 4) & 0xF);
-                u8 lightType = ((gPointLights[i].floorType >> 4) & 0xF);
+    f32 targetVolRGB[3] = { 0.0f, 0.0f, 0.0f };
+    f32 targetVolPos[3] = { gCurObj->header.gfx.pos[0], gCurObj->header.gfx.pos[1], gCurObj->header.gfx.pos[2] };
+    f32 targetVolMaxDist = 600.0f;
+    u8 foundVolLight = FALSE;
 
-                if (floorLight != 0 && floorLight == lightType) {
-                    lights[numLightsPicked] = &gPointLights[i];
-                    distancesSq[numLightsPicked] = 0.0f;
-                    numLightsPicked++;
-                    continue;
-                }
+    if (shadowSurf != NULL && gCurObj->oPosY < shadowHeight) {
+        s16 volID = (s16)((shadowSurf->type >> 4) & 0xF);
+        const struct VolumeLightConfig *vCfg = find_volume_light_config(volID);
+        if (vCfg != NULL) {
+            for (s32 c = 0; c < 3; c++) {
+                targetVolRGB[c] = (f32)vCfg->rgb[c];
+                f32 p = gCurObj->header.gfx.pos[c] + (f32)vCfg->offsetPos[c];
+                if (p < (f32)vCfg->minPos[c]) p = (f32)vCfg->minPos[c];
+                if (p > (f32)vCfg->maxPos[c]) p = (f32)vCfg->maxPos[c];
+                targetVolPos[c] = p;
             }
+            targetVolMaxDist = my_fmax(10.0f, vCfg->maxDist);
+            foundVolLight = TRUE;
         }
+    }
+
+    u8 skipFarPointSearch = (gCurObj != gMarioObject && gCurObj->header.gfx.cameraToObject[2] < -3200.0f);
+
+    // --- Bucle de Point Lights ---
+    for (s32 i = 0; !skipFarPointSearch && i < gPointLightCount; i++) {
+        if (gPointLights[i].flags & LIGHT_FLAG_IS_DIRECTIONAL) continue;
         if (gPointLights[i].flags & LIGHT_FLAG_IS_FLOORED) {
             if (foundFloorLight) continue;
             if ((gPointLights[i].flags & LIGHT_FLAG_OCCLUDE) && currentObjShadowOpacity >= 1.0f) continue;
@@ -1013,10 +1054,27 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
         }
     }
 
-    s32 floorLightSlot = (gCurObj->oFloorLightColor[0] >= 1.0f || gCurObj->oFloorLightColor[1] >= 1.0f || gCurObj->oFloorLightColor[2] >= 1.0f) ? 1 : 0;
-    if (numLightsPicked > 6) numLightsPicked = 6;
+    if (!gCurObj->oVolLightInit) {
+        for (s32 c = 0; c < 3; c++) {
+            gCurObj->oVolLightColor[c] = targetVolRGB[c];
+            gCurObj->oVolLightPos[c] = targetVolPos[c];
+        }
+        gCurObj->oVolLightMaxDist = targetVolMaxDist;
+        gCurObj->oVolLightInit = TRUE;
+    } else {
+        for (s32 c = 0; c < 3; c++) {
+            gCurObj->oVolLightColor[c] += (targetVolRGB[c] - gCurObj->oVolLightColor[c]) * 0.14f;
+            if (gCurObj->oVolLightColor[c] < 0.5f && targetVolRGB[c] == 0.0f) gCurObj->oVolLightColor[c] = 0.0f;
+            if (foundVolLight) gCurObj->oVolLightPos[c] += (targetVolPos[c] - gCurObj->oVolLightPos[c]) * 0.25f;
+        }
+        if (foundVolLight) gCurObj->oVolLightMaxDist += (targetVolMaxDist - gCurObj->oVolLightMaxDist) * 0.14f;
+    }
 
-    if (numLightsPicked == 0 && floorLightSlot == 0 && !hasCamPointLight && currentObjShadowOpacity == 0.0f && gCurObj->oDeepDarknessLerp == 0.0f) {
+    s32 floorLightSlot = (gCurObj->oFloorLightColor[0] >= 1.0f || gCurObj->oFloorLightColor[1] >= 1.0f || gCurObj->oFloorLightColor[2] >= 1.0f) ? 1 : 0;
+    s32 volLightSlot = (gCurObj->oVolLightColor[0] >= 1.0f || gCurObj->oVolLightColor[1] >= 1.0f || gCurObj->oVolLightColor[2] >= 1.0f) ? 1 : 0;
+    if (numLightsPicked > 5) numLightsPicked = 5;
+
+    if (numLightsPicked == 0 && floorLightSlot == 0 && volLightSlot == 0 && !hasCamPointLight && currentObjShadowOpacity == 0.0f && gCurObj->oDeepDarknessLerp == 0.0f) {
         if (sDefaultObjLightsDl != NULL) return sDefaultObjLightsDl;
     }
 
@@ -1024,9 +1082,14 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
     *dlWorldLight = localWorldLight;
     WorldLight = dlWorldLight;
 
+    PointLight_t *objDummyPl = (PointLight_t *) alloc_display_list(sizeof(PointLight_t));
+    *objDummyPl = sZeroDummyPointLight;
+    objDummyPl->pos[0] = (s16)(gCurObj->header.gfx.pos[0] / (f32)WORLD_SCALE);
+    objDummyPl->pos[1] = (s16)(gCurObj->header.gfx.pos[1] / (f32)WORLD_SCALE);
+    objDummyPl->pos[2] = (s16)(gCurObj->header.gfx.pos[2] / (f32)WORLD_SCALE);
+
     pointLightsDlHead = pointLightsDl = alloc_display_list(sizeof(Gfx) * 14);
-    gSPSetGeometryMode(pointLightsDl++, G_POINT_LIGHTING);
-    gSPNumLights(pointLightsDl++, NUMLIGHTS_9);
+    gSPNumLights(pointLightsDl++, NUMLIGHTS_9 | ENABLE_POINT_LIGHTS);
 
     if (gUseGlobalLightAsCamLight == FALSE || gUseCameraLightAsPointLight) {
         gSPLight(pointLightsDl++, &WorldLight->l, LIGHT_1);
@@ -1034,24 +1097,22 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
         gSPLight(pointLightsDl++, &camLight.l[0], LIGHT_1);
     }
 
-    if (gUseGlobalLightAsCamLight == FALSE) {
-        if (hasCamPointLight) {
-            PointLight_t *camObjPl = (PointLight_t *) alloc_display_list(sizeof(PointLight_t));
-            bzero(camObjPl, sizeof(PointLight_t));
-            f32 camScale = (camLightBrightness > 0) ? (0.1f * (f32)camLightBrightness) : 1.0f;
-            for (s32 f = 0; f < 3; f++) camObjPl->col[f] = camObjPl->colc[f] = (u8)my_fmin(255.0f, (f32)CamLightCol[f] * camScale);
-            camObjPl->pos[0] = (s16)(camera_pos[0] / (f32)WORLD_SCALE);
-            camObjPl->pos[1] = (s16)(camera_pos[1] / (f32)WORLD_SCALE);
-            camObjPl->pos[2] = (s16)(camera_pos[2] / (f32)WORLD_SCALE);
-            setup_f3dex3_point_attenuation(camObjPl, camLightMaxDist);
-            gSPLight(pointLightsDl++, (Light *)camObjPl, LIGHT_2);
-        } else if (!gUseCameraLightAsPointLight) {
-            gSPLight(pointLightsDl++, &camLight.l[0], LIGHT_2);
-        } else {
-            gSPLight(pointLightsDl++, &sZeroDummyLight, LIGHT_2);
-        }
+    // LIGHT_2: Slot dedicado a camLight (Point Light en camera_pos, direccional o vacio) sin gastar slots extra
+    if (hasCamPointLight) {
+        PointLight_t *camObjPl = (PointLight_t *) alloc_display_list(sizeof(PointLight_t));
+        bzero(camObjPl, sizeof(PointLight_t));
+        f32 camScale = (camLightBrightness > 0) ? (0.18f * (f32)camLightBrightness) : 1.0f;
+        for (s32 f = 0; f < 3; f++) camObjPl->col[f] = camObjPl->colc[f] = (u8)my_fmin(255.0f, (f32)CamLightCol[f] * camScale);
+        camObjPl->pos[0] = (s16)(camera_pos[0] / (f32)WORLD_SCALE);
+        camObjPl->pos[1] = (s16)(camera_pos[1] / (f32)WORLD_SCALE);
+        camObjPl->pos[2] = (s16)(camera_pos[2] / (f32)WORLD_SCALE);
+        setup_f3dex3_point_attenuation(camObjPl, camLightMaxDist);
+        camObjPl->size = 2;
+        gSPLight(pointLightsDl++, (Light *)camObjPl, LIGHT_2);
+    } else if (gUseGlobalLightAsCamLight == FALSE && !gUseCameraLightAsPointLight) {
+        gSPLight(pointLightsDl++, &camLight.l[0], LIGHT_2);
     } else {
-        gSPLight(pointLightsDl++, &sZeroDummyLight, LIGHT_2);
+        gSPLight(pointLightsDl++, (Light *)objDummyPl, LIGHT_2);
     }
 
     if (floorLightSlot > 0) {
@@ -1065,10 +1126,24 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
         pl->size = 2;
         gSPLight(pointLightsDl++, (Light *)pl, LIGHT_3);
     } else {
-        gSPLight(pointLightsDl++, &sZeroDummyLight, LIGHT_3);
+        gSPLight(pointLightsDl++, (Light *)objDummyPl, LIGHT_3);
     }
 
-    s32 objSlotIdx = LIGHT_4;
+    if (volLightSlot > 0) {
+        PointLight_t *volPl = (PointLight_t *)alloc_display_list(sizeof(PointLight_t));
+        bzero(volPl, sizeof(PointLight_t));
+        for (s32 f = 0; f < 3; f++) volPl->col[f] = volPl->colc[f] = (u8)my_fmin(255.0f, gCurObj->oVolLightColor[f]);
+        volPl->pos[0] = (s16)(gCurObj->oVolLightPos[0] / (f32)WORLD_SCALE);
+        volPl->pos[1] = (s16)(gCurObj->oVolLightPos[1] / (f32)WORLD_SCALE);
+        volPl->pos[2] = (s16)(gCurObj->oVolLightPos[2] / (f32)WORLD_SCALE);
+        setup_f3dex3_point_attenuation(volPl, gCurObj->oVolLightMaxDist);
+        volPl->size = 2;
+        gSPLight(pointLightsDl++, (Light *)volPl, LIGHT_4);
+    } else {
+        gSPLight(pointLightsDl++, (Light *)objDummyPl, LIGHT_4);
+    }
+
+    s32 objSlotIdx = LIGHT_5;
     for (s32 i = 0; i < numLightsPicked; i++) {
         Light *currentLight = alloc_display_list(sizeof(Light));
         bzero(currentLight, sizeof(Light));
@@ -1095,12 +1170,12 @@ Gfx* createPointLightsDl(struct Object *gCurObj) {
         }
         gSPLight(pointLightsDl++, &currentLight->l, objSlotIdx++);
     }
-    while (objSlotIdx <= LIGHT_9) gSPLight(pointLightsDl++, &sZeroDummyLight, objSlotIdx++);
+    while (objSlotIdx <= LIGHT_9) gSPLight(pointLightsDl++, (Light *)objDummyPl, objSlotIdx++);
 
     gSPAmbient(pointLightsDl++, &WorldLight->a, LIGHT_10);
     gSPEndDisplayList(pointLightsDl);
 
-    if (numLightsPicked == 0 && floorLightSlot == 0 && !hasCamPointLight && currentObjShadowOpacity == 0.0f && gCurObj->oDeepDarknessLerp == 0.0f) {
+    if (numLightsPicked == 0 && floorLightSlot == 0 && volLightSlot == 0 && !hasCamPointLight && currentObjShadowOpacity == 0.0f && gCurObj->oDeepDarknessLerp == 0.0f) {
         sDefaultObjLightsDl = pointLightsDlHead;
     }
     return pointLightsDlHead;
@@ -1461,45 +1536,7 @@ static void process_floor_lights(void) {
     }
 }
 
-struct DirLightConfig {
-    s16 levelNum;    // ID del nivel
-    s16 areaIndex;   // ID del área
-    s16 volumeID;    // El ID que debe tener el volumen (ID > 1)
-    u8 rgb[3];       // Color de la luz direccional
-    s8 dir[3];       // Vector de dirección de la luz
-};
 
-static const struct DirLightConfig sDirLightTable[] = {
-    { LEVEL_CASTLE_GROUNDS, 1, 2, {0x3C, 0x3C, 0x3C}, {0, -25, 90} },
-    { LEVEL_CASTLE, 1, 1, {0xFF, 0xFF, 0xFF}, {0, 90, 0} },
-    { LEVEL_CASTLE, 1, 2, {0xFF, 0xFF, 0xFF}, {0, 45, 0} },
-    { LEVEL_CASTLE, 1, 3, {0xFF, 0xFF, 0xFF}, {0, 90, 0} },
-    { LEVEL_CASTLE, 1, 4, {0xFF, 0xFF, 0xFF}, {0, 90, 0} },
-    { LEVEL_CASTLE, 1, 5, {0xFF, 0xFF, 0xFF}, {0, 90, 0} },
-    { LEVEL_LLL, 1, 2, {0xFF, 0x1E, 0x00}, {0, -127, 0} },
-    { 0, 0, 0, {0}, {0} } 
-};
-
-static void process_directional_lights(void) {
-    s32 i;
-    // No necesitamos calcular el tamaño manualmente si usamos el centinela, 
-    // pero por seguridad lo hacemos:
-    s32 tableSize = sizeof(sDirLightTable) / sizeof(struct DirLightConfig);
-
-    for (i = 0; i < tableSize; i++) {
-        const struct DirLightConfig *light = &sDirLightTable[i];
-
-        // Detener si llegamos al centinela (color 0 y volumeID 0)
-        if (light->volumeID == 0) break;
-
-        // Filtro de Nivel y Área
-        if (light->levelNum == gCurrLevelNum && light->areaIndex == gCurrAreaIndex) {
-            // Llamamos a una función que añada la flag LIGHT_FLAG_IS_DIRECTIONAL
-            // y asigne el volumeID para que el objeto sepa cuál le corresponde.
-            addDirectionalLight((u8 *)light->rgb, (s8 *)light->dir, light->volumeID);
-        }
-    }
-}
 
 Mat4 gCameraTransform;
 
@@ -1531,7 +1568,6 @@ void geo_process_camera(struct GraphNodeCamera *node) {
     }
     //if (gMarioObject != NULL) {print_text_fmt_int(20, 20, "%d", gMarioState->floor->room);}
     setup_lights_per_level();
-    process_directional_lights();
     process_floor_lights();
     // Convert the scaled matrix to fixed-point and integrate it into the projection matrix stack
     guMtxF2L(scaledCamera, viewMtx);
@@ -1578,7 +1614,6 @@ void geo_process_camera(struct GraphNodeCamera *node) {
         }
         curLight->a.l.col[i] = curLight->a.l.colc[i] = RGBAmbient[i];
     }
-    gSPSetGeometryMode(gDisplayListHead++, G_POINT_LIGHTING);
     if (gUseGlobalLightAsCamLight == FALSE && !gUseCameraLightAsPointLight)
     {
         gSPLight(gDisplayListHead++, &camLight.l[0], LIGHT_2);
@@ -1593,7 +1628,7 @@ void geo_process_camera(struct GraphNodeCamera *node) {
         geo_process_node_and_siblings(node->fnNode.node.children);
         gCurGraphNodeCamera = NULL;
     }
-    gMatStackIndex--;
+    //gMatStackIndex--;
 }
 
 /**
@@ -2049,19 +2084,23 @@ void visualise_object_hitbox(struct Object *node) {
 }
 #endif
 Gfx *createResetLightsDl(void) {
-    Gfx *gfx = alloc_display_list(5 * sizeof(Gfx));
+    if (sDefaultObjLightsDl != NULL) {
+        return sDefaultObjLightsDl;
+    }
+    Gfx *gfx = alloc_display_list(13 * sizeof(Gfx));
     Gfx *dl = gfx;
 
+    gSPNumLights(dl++, NUMLIGHTS_9 | ENABLE_POINT_LIGHTS);
+    gSPLight(dl++, &curLight->l[0], LIGHT_1);
     if (gUseGlobalLightAsCamLight == FALSE && !gUseCameraLightAsPointLight) {
-        gSPNumLights(dl++, NUMLIGHTS_2);
-        gSPLight(dl++, &curLight->l[0], 1);
-        gSPLight(dl++, &camLight.l[0], 2);
-        gSPLight(dl++, &curLight->a, 3);
+        gSPLight(dl++, &camLight.l[0], LIGHT_2);
     } else {
-        gSPNumLights(dl++, NUMLIGHTS_1);
-        gSPLight(dl++, &curLight->l[0], 1);
-        gSPLight(dl++, &curLight->a, 2);
+        gSPLight(dl++, (Light *)&sZeroDummyPointLight, LIGHT_2);
     }
+    for (s32 s = LIGHT_3; s <= LIGHT_9; s++) {
+        gSPLight(dl++, (Light *)&sZeroDummyPointLight, s);
+    }
+    gSPAmbient(dl++, &curLight->a, LIGHT_10);
     gSPEndDisplayList(dl++);
 
     return gfx;
@@ -2398,8 +2437,8 @@ void geo_process_root(struct GraphNodeRoot *node, Vp *b, Vp *c, s32 clearColor) 
 #endif
     gMatStackIndex = 0;
     gCurrAnimType = ANIM_TYPE_NONE;
-    vec3s_set(viewport->vp.vtrans, node->x * 4, node->y * 4, 511);
-    vec3s_set(viewport->vp.vscale, node->width * 4, node->height * 4, 511);
+    vec3s_set(viewport->vp.vtrans, node->x * 4, node->y * 4, G_NEW_MAXZ / 2);
+    vec3s_set(viewport->vp.vscale, node->width * 4, -node->height * 4, G_NEW_MAXZ / 2);
 
     if (b != NULL) {
         clear_framebuffer(clearColor);
@@ -2409,6 +2448,7 @@ void geo_process_root(struct GraphNodeRoot *node, Vp *b, Vp *c, s32 clearColor) 
         clear_framebuffer(clearColor);
         make_viewport_clip_rect(c);
     }
+
 
     mtxf_identity(gMatStack[gMatStackIndex]);
     mtxf_to_mtx(initialMatrix, gMatStack[gMatStackIndex]);

@@ -9164,7 +9164,7 @@ Gfx BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_4[] = 
 	gsSPEndDisplayList(),
 };
 
-Vtx BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5[238] = {
+Vtx BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5[239] = {
 	{{ {1792, 768, 5376}, 0, {1955, 11922}, {254, 127, 0, 255} }},
 	{{ {2304, 768, 4864}, 0, {1955, 3882}, {249, 127, 252, 255} }},
 	{{ {1792, 768, 4864}, 0, {-25, 7842}, {198, 108, 220, 255} }},
@@ -9183,6 +9183,9 @@ Vtx BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5[238]
 	{{ {3072, 3666, -6655}, 0, {-153, -14230}, {14, 81, 159, 101} }},
 	{{ {4846, 3233, -5631}, 0, {-137, 5426}, {88, 85, 224, 101} }},
 	{{ {4846, 3210, -5751}, 0, {352, 4843}, {45, 114, 224, 101} }},
+	{{ {3306, 1629, -2045}, 0, {1631, -11144}, {248, 126, 13, 99} }},
+	{{ {3793, 1714, -2416}, 0, {1838, -6250}, {12, 118, 46, 99} }},
+	{{ {3243, 1655, -2126}, 0, {1909, -11232}, {11, 118, 45, 99} }},
 	{{ {-4799, 0, 5888}, 0, {-16, -3088}, {19, 125, 3, 255} }},
 	{{ {-4799, 0, 5312}, 0, {2032, -3088}, {16, 126, 250, 255} }},
 	{{ {4846, 3207, -5759}, 0, {382, 4808}, {33, 122, 247, 255} }},
@@ -9218,15 +9221,14 @@ Vtx BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5[238]
 	{{ {537, 2721, -3657}, 0, {497, 2032}, {199, 79, 175, 255} }},
 	{{ {868, 2801, -3302}, 0, {-15, -2064}, {190, 81, 72, 255} }},
 	{{ {652, 2772, -3715}, 0, {-15, 2032}, {142, 44, 34, 255} }},
+	{{ {537, 2721, -3657}, 0, {497, 2032}, {199, 79, 175, 255} }},
 	{{ {751, 2750, -3230}, 0, {497, -2064}, {239, 126, 5, 255} }},
+	{{ {868, 2801, -3302}, 0, {-15, -2064}, {190, 81, 72, 255} }},
 	{{ {286, 2723, -3530}, 0, {1520, 2032}, {226, 80, 162, 255} }},
 	{{ {517, 2750, -3086}, 0, {1520, -2064}, {14, 123, 226, 255} }},
-	{{ {517, 2750, -3086}, 0, {1520, -2064}, {14, 123, 226, 255} }},
-	{{ {286, 2723, -3530}, 0, {1520, 2032}, {226, 80, 162, 255} }},
 	{{ {169, 2775, -3471}, 0, {2036, 2032}, {170, 85, 218, 255} }},
 	{{ {400, 2802, -3014}, 0, {2036, -2064}, {188, 106, 237, 72} }},
 	{{ {2560, 2862, -2613}, 0, {497, -19136}, {91, 87, 13, 255} }},
-	{{ {751, 2750, -3230}, 0, {497, -2064}, {239, 126, 5, 255} }},
 	{{ {2560, 2864, -2367}, 0, {1520, -19136}, {97, 79, 236, 255} }},
 	{{ {167, 2709, -3757}, 0, {1475, -4398}, {58, 84, 76, 255} }},
 	{{ {-697, 2606, -5472}, 0, {1419, 10946}, {26, 124, 1, 255} }},
@@ -9247,7 +9249,6 @@ Vtx BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5[238]
 	{{ {2874, 1576, -1794}, 0, {1631, -15158}, {225, 123, 7, 255} }},
 	{{ {3306, 1629, -2045}, 0, {1631, -11144}, {248, 126, 13, 255} }},
 	{{ {3243, 1655, -2126}, 0, {1909, -11232}, {11, 118, 45, 255} }},
-	{{ {3793, 1714, -2416}, 0, {1838, -6250}, {12, 118, 46, 255} }},
 	{{ {3231, 1663, -2139}, 0, {1958, -11252}, {47, 67, 97, 255} }},
 	{{ {1298, 3954, -3583}, 0, {-25, -11646}, {179, 87, 51, 255} }},
 	{{ {1298, 3810, -5631}, 0, {-25, 7842}, {177, 84, 202, 255} }},
@@ -9410,38 +9411,38 @@ Gfx BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_5[] = 
 	gsSP2Triangles(0, 1, 2, 0, 3, 4, 5, 0),
 	gsSP2Triangles(6, 7, 8, 0, 9, 10, 11, 0),
 	gsSP2Triangles(12, 13, 14, 0, 15, 16, 17, 0),
-	gsSP2Triangles(18, 14, 19, 0, 20, 21, 22, 0),
-	gsSP2Triangles(22, 21, 23, 0, 24, 25, 26, 0),
-	gsSP2Triangles(27, 24, 26, 0, 27, 26, 28, 0),
-	gsSP2Triangles(29, 30, 31, 0, 32, 30, 29, 0),
-	gsSP2Triangles(32, 29, 33, 0, 34, 35, 36, 0),
-	gsSP2Triangles(37, 35, 34, 0, 37, 34, 38, 0),
-	gsSP2Triangles(39, 40, 41, 0, 39, 41, 42, 0),
-	gsSP2Triangles(42, 41, 43, 0, 41, 44, 43, 0),
-	gsSP2Triangles(41, 45, 44, 0, 46, 47, 48, 0),
-	gsSP2Triangles(46, 48, 49, 0, 50, 51, 52, 0),
-	gsSP2Triangles(50, 53, 51, 0, 54, 53, 50, 0),
-	gsSP1Triangle(54, 55, 53, 0),
-	gsSPVertex(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5 + 56, 54, 0),
-	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
-	gsSP2Triangles(0, 4, 5, 0, 0, 6, 4, 0),
-	gsSP2Triangles(7, 8, 9, 0, 7, 9, 10, 0),
-	gsSP2Triangles(11, 12, 13, 0, 11, 13, 14, 0),
-	gsSP2Triangles(11, 14, 15, 0, 11, 15, 16, 0),
-	gsSP2Triangles(11, 16, 17, 0, 18, 19, 20, 0),
-	gsSP2Triangles(18, 21, 19, 0, 22, 23, 24, 0),
-	gsSP2Triangles(22, 24, 25, 0, 24, 26, 25, 0),
-	gsSP2Triangles(27, 22, 25, 0, 28, 29, 30, 0),
-	gsSP2Triangles(28, 30, 31, 0, 32, 33, 34, 0),
-	gsSP2Triangles(35, 34, 33, 0, 35, 36, 34, 0),
-	gsSP2Triangles(37, 36, 35, 0, 38, 39, 40, 0),
-	gsSP2Triangles(38, 40, 41, 0, 42, 43, 44, 0),
-	gsSP2Triangles(42, 44, 45, 0, 46, 47, 48, 0),
-	gsSP2Triangles(46, 49, 47, 0, 50, 49, 46, 0),
-	gsSP2Triangles(50, 51, 49, 0, 51, 52, 49, 0),
-	gsSP2Triangles(51, 53, 52, 0, 53, 47, 52, 0),
-	gsSP1Triangle(47, 49, 52, 0),
-	gsSPVertex(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5 + 110, 56, 0),
+	gsSP2Triangles(18, 19, 20, 0, 21, 14, 22, 0),
+	gsSP2Triangles(23, 24, 25, 0, 25, 24, 26, 0),
+	gsSP2Triangles(27, 28, 29, 0, 30, 27, 29, 0),
+	gsSP2Triangles(30, 29, 31, 0, 32, 33, 34, 0),
+	gsSP2Triangles(35, 33, 32, 0, 35, 32, 36, 0),
+	gsSP2Triangles(37, 38, 39, 0, 40, 38, 37, 0),
+	gsSP2Triangles(40, 37, 41, 0, 42, 43, 44, 0),
+	gsSP2Triangles(42, 44, 45, 0, 45, 44, 46, 0),
+	gsSP2Triangles(44, 47, 46, 0, 44, 48, 47, 0),
+	gsSP2Triangles(49, 50, 51, 0, 49, 51, 52, 0),
+	gsSP1Triangle(53, 54, 55, 0),
+	gsSPVertex(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5 + 56, 55, 0),
+	gsSP2Triangles(0, 1, 2, 0, 3, 1, 0, 0),
+	gsSP2Triangles(3, 4, 1, 0, 4, 3, 5, 0),
+	gsSP2Triangles(4, 5, 6, 0, 4, 7, 1, 0),
+	gsSP2Triangles(4, 8, 7, 0, 9, 10, 11, 0),
+	gsSP2Triangles(9, 11, 12, 0, 13, 14, 15, 0),
+	gsSP2Triangles(13, 15, 16, 0, 13, 16, 17, 0),
+	gsSP2Triangles(13, 17, 18, 0, 13, 18, 19, 0),
+	gsSP2Triangles(20, 21, 22, 0, 20, 23, 21, 0),
+	gsSP2Triangles(24, 25, 26, 0, 24, 26, 27, 0),
+	gsSP2Triangles(28, 24, 27, 0, 29, 30, 31, 0),
+	gsSP2Triangles(29, 31, 32, 0, 33, 34, 35, 0),
+	gsSP2Triangles(36, 35, 34, 0, 36, 37, 35, 0),
+	gsSP2Triangles(38, 37, 36, 0, 39, 40, 41, 0),
+	gsSP2Triangles(39, 41, 42, 0, 43, 44, 45, 0),
+	gsSP2Triangles(43, 45, 46, 0, 47, 48, 49, 0),
+	gsSP2Triangles(47, 50, 48, 0, 51, 50, 47, 0),
+	gsSP2Triangles(51, 52, 50, 0, 52, 53, 50, 0),
+	gsSP2Triangles(52, 54, 53, 0, 54, 48, 53, 0),
+	gsSP1Triangle(48, 50, 53, 0),
+	gsSPVertex(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5 + 111, 56, 0),
 	gsSP2Triangles(0, 1, 2, 0, 0, 3, 1, 0),
 	gsSP2Triangles(0, 4, 3, 0, 3, 4, 5, 0),
 	gsSP2Triangles(1, 3, 5, 0, 6, 7, 8, 0),
@@ -9459,7 +9460,7 @@ Gfx BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_5[] = 
 	gsSP2Triangles(45, 46, 47, 0, 43, 45, 47, 0),
 	gsSP2Triangles(48, 49, 50, 0, 48, 50, 51, 0),
 	gsSP2Triangles(52, 53, 54, 0, 55, 54, 53, 0),
-	gsSPVertex(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5 + 166, 55, 0),
+	gsSPVertex(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5 + 167, 55, 0),
 	gsSP2Triangles(0, 1, 2, 0, 3, 4, 5, 0),
 	gsSP2Triangles(3, 5, 6, 0, 7, 8, 9, 0),
 	gsSP2Triangles(9, 8, 10, 0, 10, 11, 9, 0),
@@ -9476,7 +9477,7 @@ Gfx BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_5[] = 
 	gsSP2Triangles(43, 45, 46, 0, 47, 48, 49, 0),
 	gsSP2Triangles(47, 49, 50, 0, 51, 52, 53, 0),
 	gsSP1Triangle(51, 53, 54, 0),
-	gsSPVertex(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5 + 221, 17, 0),
+	gsSPVertex(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_vtx_5 + 222, 17, 0),
 	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
 	gsSP2Triangles(4, 5, 6, 0, 7, 6, 5, 0),
 	gsSP2Triangles(7, 8, 6, 0, 8, 9, 6, 0),
@@ -10773,7 +10774,7 @@ Gfx BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_4_tri_1[] = 
 
 
 Gfx mat_BOB_f3dlite_material_001_layer1[] = {
-	gsSPSetGeometryMode(G_PACKED_NORMALS | G_AMBOCCLUSION),
+	gsSPSetGeometryMode(G_AMBOCCLUSION | G_PACKED_NORMALS),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, 0, COMBINED, 0, SHADE, COMBINED, 0, 0, 0, 1),
 	gsDPSetAlphaDither(G_AD_NOISE),
@@ -10793,7 +10794,7 @@ Gfx mat_BOB_f3dlite_material_001_layer1[] = {
 };
 
 Gfx mat_revert_BOB_f3dlite_material_001_layer1[] = {
-	gsSPClearGeometryMode(G_PACKED_NORMALS | G_AMBOCCLUSION),
+	gsSPClearGeometryMode(G_AMBOCCLUSION | G_PACKED_NORMALS),
 	gsDPPipeSync(),
 	gsDPSetAlphaDither(G_AD_DISABLE),
 	gsDPSetTextureLUT(G_TT_NONE),
@@ -10803,7 +10804,7 @@ Gfx mat_revert_BOB_f3dlite_material_001_layer1[] = {
 };
 
 Gfx mat_BOB_f3dlite_material_002[] = {
-	gsSPSetGeometryMode(G_LIGHTTOALPHA | G_AMBOCCLUSION),
+	gsSPSetGeometryMode(G_AMBOCCLUSION | G_LIGHTTOALPHA),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, 0, TEXEL0, 0, SHADE, 0, 0, 0, 0, 0),
 	gsSPAmbOcclusion(0xffff, 0xc000, 0xffff),
@@ -10822,7 +10823,7 @@ Gfx mat_BOB_f3dlite_material_002[] = {
 };
 
 Gfx mat_revert_BOB_f3dlite_material_002[] = {
-	gsSPClearGeometryMode(G_LIGHTTOALPHA | G_AMBOCCLUSION),
+	gsSPClearGeometryMode(G_AMBOCCLUSION | G_LIGHTTOALPHA),
 	gsDPPipeSync(),
 	gsDPSetAlphaDither(G_AD_DISABLE),
 	gsDPSetTextureLUT(G_TT_NONE),
@@ -10881,14 +10882,15 @@ Gfx mat_revert_BOB_f3dlite_material_004[] = {
 	gsSPEndDisplayList(),
 };
 
-Gfx mat_BOB_f3dlite_material_005[] = {
-	gsSPSetGeometryMode(G_PACKED_NORMALS | G_AMBOCCLUSION),
+Gfx mat_BOB_f3dlite_material_005_layer1[] = {
+	gsSPSetGeometryMode(G_AMBOCCLUSION | G_PACKED_NORMALS),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, 0, TEXEL1, PRIMITIVE, SHADE, COMBINED, 0, 0, 0, 1),
 	gsSPAmbOcclusion(0xffff, 0xc000, 0xffff),
 	gsDPSetAlphaDither(G_AD_NOISE),
 	gsDPSetTextureLUT(G_TT_RGBA16),
 	gsDPSetCycleType(G_CYC_2CYCLE),
+	gsDPSetRenderMode(G_RM_NOOP, G_RM_AA_ZB_OPA_SURF2),
 	gsSPTexture(65535, 65535, 0, 0, 1),
 	gsDPSetPrimColor(0, 0, 129, 129, 129, 255),
 	gsDPSetTextureImage(G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, BOB_bob_textures_04800_rgba16_pal_rgba16),
@@ -10902,12 +10904,13 @@ Gfx mat_BOB_f3dlite_material_005[] = {
 	gsSPEndDisplayList(),
 };
 
-Gfx mat_revert_BOB_f3dlite_material_005[] = {
-	gsSPClearGeometryMode(G_PACKED_NORMALS | G_AMBOCCLUSION),
+Gfx mat_revert_BOB_f3dlite_material_005_layer1[] = {
+	gsSPClearGeometryMode(G_AMBOCCLUSION | G_PACKED_NORMALS),
 	gsDPPipeSync(),
 	gsDPSetAlphaDither(G_AD_DISABLE),
 	gsDPSetTextureLUT(G_TT_NONE),
 	gsDPSetCycleType(G_CYC_1CYCLE),
+	gsDPSetRenderMode(G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2),
 	gsSPEndDisplayList(),
 };
 
@@ -10958,13 +10961,14 @@ Gfx mat_revert_BOB_f3dlite_material_007[] = {
 	gsSPEndDisplayList(),
 };
 
-Gfx mat_BOB_f3dlite_material_008[] = {
+Gfx mat_BOB_f3dlite_material_008_layer1[] = {
 	gsSPSetGeometryMode(G_AMBOCCLUSION),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, 0, TEXEL1, 0, SHADE, COMBINED, 0, 0, 0, 1),
 	gsDPSetAlphaDither(G_AD_NOISE),
 	gsDPSetTextureLUT(G_TT_RGBA16),
 	gsDPSetCycleType(G_CYC_2CYCLE),
+	gsDPSetRenderMode(G_RM_NOOP, G_RM_AA_ZB_OPA_SURF2),
 	gsSPTexture(65535, 65535, 0, 0, 1),
 	gsDPSetTextureImage(G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, BOB_bob_textures_01800_rgba16_pal_rgba16),
 	gsDPSetTile(0, 0, 0, 256, 5, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0),
@@ -10977,17 +10981,18 @@ Gfx mat_BOB_f3dlite_material_008[] = {
 	gsSPEndDisplayList(),
 };
 
-Gfx mat_revert_BOB_f3dlite_material_008[] = {
+Gfx mat_revert_BOB_f3dlite_material_008_layer1[] = {
 	gsSPClearGeometryMode(G_AMBOCCLUSION),
 	gsDPPipeSync(),
 	gsDPSetAlphaDither(G_AD_DISABLE),
 	gsDPSetTextureLUT(G_TT_NONE),
 	gsDPSetCycleType(G_CYC_1CYCLE),
+	gsDPSetRenderMode(G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2),
 	gsSPEndDisplayList(),
 };
 
 Gfx mat_BOB_f3dlite_material_009[] = {
-	gsSPSetGeometryMode(G_LIGHTING_SPECULAR | G_AMBOCCLUSION),
+	gsSPSetGeometryMode(G_AMBOCCLUSION | G_LIGHTING_SPECULAR),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, ENVIRONMENT, 0, SHADE, 0, TEXEL0, 0, SHADE, 0, ENVIRONMENT, 0, SHADE, 0),
 	gsDPSetAlphaDither(G_AD_NOISE),
@@ -11005,7 +11010,7 @@ Gfx mat_BOB_f3dlite_material_009[] = {
 };
 
 Gfx mat_revert_BOB_f3dlite_material_009[] = {
-	gsSPClearGeometryMode(G_LIGHTING_SPECULAR | G_AMBOCCLUSION),
+	gsSPClearGeometryMode(G_AMBOCCLUSION | G_LIGHTING_SPECULAR),
 	gsDPPipeSync(),
 	gsDPSetAlphaDither(G_AD_DISABLE),
 	gsDPSetTextureLUT(G_TT_NONE),
@@ -11033,12 +11038,13 @@ Gfx mat_revert_BOB_f3dlite_material_010[] = {
 	gsSPEndDisplayList(),
 };
 
-Gfx mat_BOB_f3dlite_material_011[] = {
-	gsSPGeometryMode(G_SHADING_SMOOTH, G_PACKED_NORMALS | G_AMBOCCLUSION),
+Gfx mat_BOB_f3dlite_material_011_layer1[] = {
+	gsSPGeometryMode(G_SHADING_SMOOTH, G_AMBOCCLUSION | G_PACKED_NORMALS),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, 0, TEXEL1, PRIMITIVE, SHADE, COMBINED, 0, 0, 0, 1),
 	gsDPSetAlphaDither(G_AD_NOISE),
 	gsDPSetCycleType(G_CYC_2CYCLE),
+	gsDPSetRenderMode(G_RM_NOOP, G_RM_AA_ZB_OPA_SURF2),
 	gsSPTexture(65535, 65535, 0, 0, 1),
 	gsDPSetPrimColor(0, 0, 88, 88, 88, 255),
 	gsDPSetTextureImage(G_IM_FMT_I, G_IM_SIZ_8b_LOAD_BLOCK, 1, BOB_bob_textures_03000_rgba16_i8),
@@ -11049,11 +11055,12 @@ Gfx mat_BOB_f3dlite_material_011[] = {
 	gsSPEndDisplayList(),
 };
 
-Gfx mat_revert_BOB_f3dlite_material_011[] = {
-	gsSPGeometryMode(G_PACKED_NORMALS | G_AMBOCCLUSION, G_SHADING_SMOOTH),
+Gfx mat_revert_BOB_f3dlite_material_011_layer1[] = {
+	gsSPGeometryMode(G_AMBOCCLUSION | G_PACKED_NORMALS, G_SHADING_SMOOTH),
 	gsDPPipeSync(),
 	gsDPSetAlphaDither(G_AD_DISABLE),
 	gsDPSetCycleType(G_CYC_1CYCLE),
+	gsDPSetRenderMode(G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2),
 	gsSPEndDisplayList(),
 };
 
@@ -11155,7 +11162,7 @@ Gfx mat_revert_BOB_f3dlite_material_015[] = {
 };
 
 Gfx mat_BOB_f3dlite_material_016[] = {
-	gsSPSetGeometryMode(G_LIGHTTOALPHA | G_AMBOCCLUSION),
+	gsSPSetGeometryMode(G_AMBOCCLUSION | G_LIGHTTOALPHA),
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(PRIMITIVE, 0, TEXEL0, 0, 0, TEXEL0, SHADE, TEXEL0, PRIMITIVE, 0, TEXEL0, 0, 0, TEXEL0, SHADE, TEXEL0),
 	gsDPSetAlphaDither(G_AD_NOISE),
@@ -11170,7 +11177,7 @@ Gfx mat_BOB_f3dlite_material_016[] = {
 };
 
 Gfx mat_revert_BOB_f3dlite_material_016[] = {
-	gsSPClearGeometryMode(G_LIGHTTOALPHA | G_AMBOCCLUSION),
+	gsSPClearGeometryMode(G_AMBOCCLUSION | G_LIGHTTOALPHA),
 	gsDPPipeSync(),
 	gsDPSetAlphaDither(G_AD_DISABLE),
 	gsSPEndDisplayList(),
@@ -11229,27 +11236,27 @@ Gfx BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_with_rever
 	gsSPDisplayList(mat_BOB_f3dlite_material_004),
 	gsSPDisplayList(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_3),
 	gsSPDisplayList(mat_revert_BOB_f3dlite_material_004),
-	gsSPDisplayList(mat_BOB_f3dlite_material_005),
+	gsSPDisplayList(mat_BOB_f3dlite_material_005_layer1),
 	gsSPDisplayList(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_4),
-	gsSPDisplayList(mat_revert_BOB_f3dlite_material_005),
+	gsSPDisplayList(mat_revert_BOB_f3dlite_material_005_layer1),
 	gsSPDisplayList(mat_BOB_f3dlite_material_006),
 	gsSPDisplayList(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_5),
 	gsSPDisplayList(mat_revert_BOB_f3dlite_material_006),
 	gsSPDisplayList(mat_BOB_f3dlite_material_007),
 	gsSPDisplayList(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_6),
 	gsSPDisplayList(mat_revert_BOB_f3dlite_material_007),
-	gsSPDisplayList(mat_BOB_f3dlite_material_008),
+	gsSPDisplayList(mat_BOB_f3dlite_material_008_layer1),
 	gsSPDisplayList(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_7),
-	gsSPDisplayList(mat_revert_BOB_f3dlite_material_008),
+	gsSPDisplayList(mat_revert_BOB_f3dlite_material_008_layer1),
 	gsSPDisplayList(mat_BOB_f3dlite_material_009),
 	gsSPDisplayList(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_8),
 	gsSPDisplayList(mat_revert_BOB_f3dlite_material_009),
 	gsSPDisplayList(mat_BOB_f3dlite_material_010),
 	gsSPDisplayList(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_9),
 	gsSPDisplayList(mat_revert_BOB_f3dlite_material_010),
-	gsSPDisplayList(mat_BOB_f3dlite_material_011),
+	gsSPDisplayList(mat_BOB_f3dlite_material_011_layer1),
 	gsSPDisplayList(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_10),
-	gsSPDisplayList(mat_revert_BOB_f3dlite_material_011),
+	gsSPDisplayList(mat_revert_BOB_f3dlite_material_011_layer1),
 	gsSPDisplayList(mat_BOB_f3dlite_material_012_layer1),
 	gsSPDisplayList(BOB_BOB_bob_seg7_level_mesh_layer_1_with_revert_mesh_mesh_layer_1_tri_11),
 	gsSPDisplayList(mat_revert_BOB_f3dlite_material_012_layer1),
