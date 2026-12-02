@@ -127,7 +127,7 @@ void bhv_mansion_light_loop(){
 void bhv_light_loop(void) {
     o->oFlags = OBJ_FLAG_EMIT_LIGHT;
     u8 RGBMultAdd[3];
-    o->oLightMaxDist = (s16)(((((o->oBehParams & 0x7f000000) >> 24) * 20.f) + 120.f) * 2.f);    
+    o->oLightMaxDist = (s16)(((((o->oBehParams & 0x7f000000) >> 24) * 20.f) + 120.f) * 3.f);    
     RGBMultAdd[0] = ((o->oBehParams & 0x00FF0000) >> 16);
     RGBMultAdd[1] = ((o->oBehParams & 0x0000FF00) >> 8);
     RGBMultAdd[2] = ((o->oBehParams & 0x000000FF));

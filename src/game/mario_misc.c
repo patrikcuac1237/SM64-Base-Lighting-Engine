@@ -415,6 +415,7 @@ Gfx *geo_mario_head_rotation(s32 callContext, struct GraphNode *node, UNUSED Mat
 
     if (callContext == GEO_CONTEXT_RENDER) {
         struct GraphNodeRotation *rotNode = (struct GraphNodeRotation *) node->next;
+        if (gCurGraphNodeCamera == NULL || gCurGraphNodeCamera->config.camera == NULL) return NULL;
         struct Camera *camera = gCurGraphNodeCamera->config.camera;
 
         if (camera->mode == CAMERA_MODE_C_UP) {
@@ -510,7 +511,7 @@ Gfx *geo_switch_mario_cap_on_off(s32 callContext, struct GraphNode *node, UNUSED
 
     if (callContext == GEO_CONTEXT_RENDER) {
         switchCase->selectedCase = bodyState->capState & MARIO_HAS_DEFAULT_CAP_OFF;
-        while (next != node) {
+        while (next != NULL && next != node) {
             if (next->type == GRAPH_NODE_TYPE_TRANSLATION_ROTATION) {
                 COND_BIT((bodyState->capState & MARIO_HAS_WING_CAP_ON), next->flags, GRAPH_RENDER_ACTIVE);
             }
@@ -640,55 +641,6 @@ Gfx *geo_mirror_mario_backface_culling(s32 callContext, struct GraphNode *node, 
             gSPEndDisplayList(&gfx[2]);
         }
         SET_GRAPH_NODE_LAYER(asGenerated->fnNode.node.flags, LAYER_OPAQUE);
-    }
-    return gfx;
-}
-
-u8 curMarioLightCount = 0;
-Lights1 marioLights[5];
-
-extern Lights1 defaultLight;
-extern Lights1 camLight;
-extern Lights1 *curLight;
-
-Gfx *geo_mario_lights(s32 callContext, struct GraphNode *node, UNUSED Mat4 *mtx) {
-    struct GraphNodeGenerated *asGenerated = (struct GraphNodeGenerated *) node;
-    Gfx *gfx = NULL;
-
-    if (callContext == GEO_CONTEXT_RENDER) {
-        // 1. Obtenemos el objeto actual que se está renderizando.
-        // gCurGraphNodeObject es una global del motor que apunta al objeto en proceso.
-        struct Object *curObj = (struct Object *) gCurGraphNodeObject;
-
-        if (curObj != NULL) {
-            // 2. Llamamos a tu función lógica y devolvemos su Display List.
-            // Esto reemplaza todo el bucle manual de marioLights.
-            gfx = createPointLightsDl(curObj);
-        }
-
-        // 3. Aplicamos el parámetro del Geo Layout si es necesario (opcional)
-        asGenerated->fnNode.node.flags = 
-            (asGenerated->fnNode.node.flags & 0xFF) | (asGenerated->parameter << 8);
-    }
-
-    return gfx;
-}
-
-Gfx *geo_mario_reset_lights(s32 callContext, struct GraphNode *node, UNUSED Mat4 *mtx) {
-    struct GraphNodeGenerated *asGenerated = (struct GraphNodeGenerated *) node;
-    Gfx *gfx = NULL;
-    Gfx *dl = NULL;
-
-    if (callContext == GEO_CONTEXT_RENDER) {
-        gfx = alloc_display_list(5 * sizeof(*gfx));
-        dl = gfx;
-        gSPNumLights(dl++, NUMLIGHTS_2);
-        gSPLight(dl++, &curLight->l[0], 1);
-        gSPLight(dl++, &camLight.l[0], 2);
-        gSPLight(dl++, &curLight->a, 3);
-        gSPEndDisplayList(dl++);
-        asGenerated->fnNode.node.flags = 
-            (asGenerated->fnNode.node.flags & 0xFF) | (asGenerated->parameter << 8);
     }
     return gfx;
 }

@@ -20,7 +20,7 @@ const GeoLayout castle_grounds_geo_00073C[] = {
                GEO_RENDER_OBJ(),
                GEO_ASM(ENVFX_MODE_NONE, geo_envfx_main),
                GEO_SCENE_LIGHT(LIGHT_TYPE_DIRECTIONAL, 255, 255, 255, 0, 90, 45),
-			      GEO_SCENE_LIGHT(LIGHT_TYPE_AMBIENT, 80, 80, 80, 0, 0, 0),
+			      GEO_SCENE_LIGHT(LIGHT_TYPE_AMBIENT, 60, 60, 60, 0, 0, 0),
                GEO_SCENE_LIGHT(LIGHT_TYPE_CAMERA, 100, 100, 100, 0, 0, 0),
                GEO_BRANCH(0, water_skybox_geo),
             GEO_CLOSE_NODE(),

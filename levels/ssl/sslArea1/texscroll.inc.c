@@ -1,7 +1,7 @@
 void scroll_gfx_mat_sslArea1__13_layer1() {
 	Gfx *mat = segmented_to_virtual(mat_sslArea1__13_layer1);
 
-	shift_s(mat, 15, PACK_TILESIZE(0, 3));
+	shift_s(mat, 16, PACK_TILESIZE(0, 3));
 
 };
 

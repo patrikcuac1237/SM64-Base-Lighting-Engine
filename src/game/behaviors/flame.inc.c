@@ -38,7 +38,7 @@ void bhv_moving_flame_loop(void) {
             obj_die_if_health_non_positive();
         }
     }
-    addCurrentPointLight(0xFF320000, 850, 10, TRUE);
+    addCurrentPointLight(0xFF320000, 1500, 10, TRUE);
     o->oGraphYOffset = 15.0f * o->header.gfx.scale[1];
 }
 
