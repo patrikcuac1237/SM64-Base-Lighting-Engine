@@ -1,6 +1,7 @@
 #ifndef MAIN_H
 #define MAIN_H
 
+#include <ultra64.h>
 #include "config.h"
 
 enum ThreadID {

@@ -81,9 +81,15 @@ extern "C" {
 
 /* Cache operations and macros */
 
+#ifdef TARGET_N64
 extern void		osInvalDCache(    void *vaddr, s32 nbytes);
+#endif
+#ifdef TARGET_N64
 extern void		osInvalICache(    void *vaddr, s32 nbytes);
+#endif
+#ifdef TARGET_N64
 extern void		osWritebackDCache(void *vaddr, s32 nbytes);
+#endif
 extern void		osWritebackDCacheAll(void);
 
 

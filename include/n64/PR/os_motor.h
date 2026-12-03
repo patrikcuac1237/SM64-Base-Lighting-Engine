@@ -61,6 +61,7 @@ extern "C" {
 
 /* Rumble PAK interface */
 
+#ifdef TARGET_N64
 extern s32 osMotorInit(OSMesgQueue *mq, OSPfs *pfs, int controller_no);
 #if	1
 #define MOTOR_START		1
@@ -71,6 +72,7 @@ extern s32 __osMotorAccess(OSPfs *pfs, s32 flag);
 #else
 extern s32 osMotorStop( OSPfs *pfs);
 extern s32 osMotorStart(OSPfs *pfs);
+#endif
 #endif
 
 

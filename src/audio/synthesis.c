@@ -1,3 +1,8 @@
+#ifdef TARGET_PC
+#include "pc/mixer.h"
+#undef VIRTUAL_TO_PHYSICAL2
+#define VIRTUAL_TO_PHYSICAL2(x) (x)
+#endif
 #ifndef VERSION_SH
 #include <ultra64.h>
 

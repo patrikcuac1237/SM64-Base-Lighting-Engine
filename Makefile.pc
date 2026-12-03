@@ -1,0 +1,264 @@
+all: $(EXE)
+
+ALL_PNG_INC := $(patsubst %.png,$(BUILD_DIR)/%.inc.c,$(filter-out textures/skyboxes/%,$(wildcard textures/*/*.png)))
+$(foreach file,$(wildcard bin/*.c),$(BUILD_DIR)/$(file:.c=.o)): $(ALL_PNG_INC)
+$(BUILD_DIR)/levels/ending/leveldata.o: $(BUILD_DIR)/levels/ending/cake.inc.c
+
+all: $(EXE)
+
+include util.mk
+
+VERSION ?= us
+GRUCODE ?= f3dex3
+TARGET_STRING := SM64-Lost-Adventure
+
+BUILD_DIR_BASE := build
+BUILD_DIR      := $(BUILD_DIR_BASE)/$(VERSION)_pc
+EXE            := $(BUILD_DIR)/$(TARGET_STRING).exe
+SOUND_BIN_DIR  := $(BUILD_DIR)/sound
+ENDIAN_BITWIDTH := $(BUILD_DIR)/endian-and-bitwidth
+
+CROSS   := x86_64-w64-mingw32-
+CC      := $(CROSS)gcc
+CXX     := $(CROSS)g++
+LD      := $(CROSS)gcc
+AR      := $(CROSS)ar
+OBJCOPY := $(CROSS)objcopy
+CPP     := cpp -P -Wno-trigraphs
+PYTHON  := python3
+TOOLS_DIR := tools
+
+N64GRAPHICS           := $(TOOLS_DIR)/n64graphics
+N64GRAPHICS_CI        := $(TOOLS_DIR)/n64graphics_ci
+BINPNG                := $(TOOLS_DIR)/BinPNG.py
+TEXTCONV              := $(TOOLS_DIR)/textconv
+AIFF_EXTRACT_CODEBOOK := $(TOOLS_DIR)/aiff_extract_codebook
+VADPCM_ENC            := $(TOOLS_DIR)/vadpcm_enc
+SKYCONV               := $(TOOLS_DIR)/skyconv
+TEXTURE_ENCODING      := u8
+
+SDL2_DIR := tools/mingw-deps/SDL2-2.30.10/x86_64-w64-mingw32
+GLEW_DIR := tools/mingw-deps/glew-2.2.0
+
+DEFINES := \
+  VERSION_US=1 \
+  F3DEX_GBI_3=1 F3DEX_GBI_2=1 F3DEX_GBI_SHARED=1 \
+  NON_MATCHING=1 AVOID_UB=1 _LANGUAGE_C=1 \
+  TARGET_PC=1 _WIN32=1 \
+  NO_SEGMENTED_MEMORY=1 \
+  UNCOMPRESSED=1 \
+  EEP=1 EEP4K=1 \
+  WAPI_SDL2=1 RAPI_GL=1 AAPI_SDL2=1 CAPI_SDL2=1 HAVE_SDL2=1 \
+  NO_BZERO=1 NO_BCOPY=1 NO_BSEARCH=1
+
+INCLUDE_DIRS := \
+  include \
+  include/n64 \
+  include/hvqm \
+  $(BUILD_DIR) \
+  $(BUILD_DIR)/include \
+  src \
+  src/pc \
+  . \
+  $(SDL2_DIR)/include \
+  $(SDL2_DIR)/include/SDL2 \
+  $(GLEW_DIR)/include
+
+C_DEFINES := $(foreach d,$(DEFINES),-D$(d))
+DEF_INC_CFLAGS := $(foreach i,$(INCLUDE_DIRS),-I$(i)) $(C_DEFINES)
+CPPFLAGS := -P -Wno-trigraphs $(DEF_INC_CFLAGS)
+
+CFLAGS := -O2 -g -fwrapv -fno-strict-aliasing -Wall -Wextra -Wno-missing-braces -Wno-unused-parameter $(DEF_INC_CFLAGS)
+LDFLAGS := -L$(SDL2_DIR)/lib -L$(GLEW_DIR)/lib/Release/x64 -Wl,--allow-multiple-definition -static-libgcc -Wl,-Bstatic -lpthread -Wl,-Bdynamic -Wl,--stack,16777216 -lmingw32 -lSDL2main -lSDL2 -lglew32 -lopengl32 -lwinmm -limm32 -lversion -lsetupapi -lole32 -loleaut32 -luuid -lm -mconsole
+
+LEVEL_DIRS := $(patsubst levels/%,%,$(dir $(wildcard levels/*/header.h)))
+
+include Makefile.split
+
+SKYBOX_C_FILES := $(patsubst textures/skyboxes/%.png,$(BUILD_DIR)/bin/%_skybox.c,$(wildcard textures/skyboxes/*.png))
+
+GAME_C_FILES := \
+  src/boot/memory.c \
+  $(wildcard src/game/*.c) \
+  $(wildcard src/engine/*.c) \
+  $(wildcard src/audio/*.c) \
+  $(wildcard src/menu/*.c) \
+  $(wildcard src/buffers/*.c) \
+  $(wildcard src/goddard/*.c) \
+  $(wildcard src/goddard/dynlists/*.c) \
+  data/behavior_data.c \
+  $(wildcard bin/*.c) \
+  $(wildcard actors/*.c) \
+  levels/entry.c \
+  levels/scripts.c \
+  $(wildcard levels/*/leveldata.c) \
+  $(wildcard levels/*/script.c) \
+  $(wildcard levels/*/geo.c)
+
+PC_C_FILES := \
+  src/pc/pc_main.c \
+  src/pc/gu_pc.c \
+  src/pc/cliopts.c \
+  src/pc/cheats.c \
+  src/pc/configfile.c \
+  src/pc/platform.c \
+  src/pc/ultra_reimplementation.c \
+  src/pc/mixer.c \
+  src/pc/ini.c \
+  src/pc/fs/fs.c \
+  src/pc/fs/dirtree.c \
+  src/pc/fs/fs_packtype_dir.c \
+  src/pc/audio/audio_sdl2.c \
+  src/pc/audio/audio_null.c \
+  src/pc/controller/controller_entry_point.c \
+  src/pc/controller/controller_keyboard.c \
+  src/pc/controller/controller_sdl2.c \
+  src/pc/controller/controller_recorded_tas.c \
+  src/pc/gfx/gfx_pc.c \
+  src/pc/gfx/gfx_opengl.c \
+  src/pc/gfx/gfx_sdl2.c \
+  src/pc/gfx/gfx_cc.c
+
+EXCLUDE_FILES := \
+  src/game/crash_screen.c \
+  src/game/insn_disasm.c \
+  src/game/nupiinitsram.c \
+  src/game/nupireadwritesram.c \
+  src/game/map_parser.c \
+  src/game/_Ldtob.c \
+  src/game/_Litob.c \
+  src/game/_Printf.c \
+  src/audio/load_sh.c \
+
+GENERATED_C_FILES := \
+  $(BUILD_DIR)/assets/mario_anim_data.c \
+  $(BUILD_DIR)/assets/demo_data.c \
+  $(SKYBOX_C_FILES)
+
+C_FILES := $(filter-out $(EXCLUDE_FILES),$(GAME_C_FILES)) $(PC_C_FILES)
+O_FILES := \
+  $(foreach file,$(C_FILES),$(BUILD_DIR)/$(file:.c=.o)) \
+  $(foreach file,$(GENERATED_C_FILES),$(file:.c=.o)) \
+  $(SOUND_BIN_DIR)/sound_data.o
+
+DEP_FILES := $(O_FILES:.o=.d)
+
+SOUND_BANK_FILES    := $(wildcard sound/sound_banks/*.json)
+SOUND_SAMPLE_DIRS   := $(wildcard sound/samples/*)
+SOUND_SAMPLE_AIFFS  := $(foreach dir,$(SOUND_SAMPLE_DIRS),$(wildcard $(dir)/*.aiff))
+SOUND_SAMPLE_TABLES := $(foreach file,$(SOUND_SAMPLE_AIFFS),$(BUILD_DIR)/$(file:.aiff=.table))
+SOUND_SAMPLE_AIFCS  := $(foreach file,$(SOUND_SAMPLE_AIFFS),$(BUILD_DIR)/$(file:.aiff=.aifc))
+SOUND_SEQUENCE_DIRS := sound/sequences sound/sequences/$(VERSION)
+SOUND_SEQUENCE_FILES := \
+  $(foreach dir,$(SOUND_SEQUENCE_DIRS),\
+    $(wildcard $(dir)/*.m64) \
+    $(foreach file,$(wildcard $(dir)/*.s),$(BUILD_DIR)/$(file:.s=.m64)) \
+  )
+
+ALL_DIRS := $(sort $(dir $(O_FILES)) $(addprefix $(BUILD_DIR)/,$(TEXTURE_DIRS) $(SOUND_SAMPLE_DIRS)) $(BUILD_DIR)/include $(BUILD_DIR)/src/game $(BUILD_DIR)/text/$(VERSION) $(SOUND_BIN_DIR) $(SOUND_BIN_DIR)/sequences/$(VERSION))
+DUMMY != mkdir -p $(ALL_DIRS)
+
+all: $(EXE)
+	cp -f $(SDL2_DIR)/bin/SDL2.dll $(GLEW_DIR)/bin/Release/x64/glew32.dll $(BUILD_DIR)/
+	@echo "=== PC Build Succeeded: $(EXE) ==="
+
+# Text & Headers
+$(BUILD_DIR)/include/text_menu_strings.h: include/text_menu_strings.h.in
+	$(TEXTCONV) charmap_menu.txt $< $@
+
+$(BUILD_DIR)/include/text_strings.h: include/text_strings.h.in $(BUILD_DIR)/include/text_menu_strings.h
+	$(TEXTCONV) charmap.txt $< $@
+
+$(BUILD_DIR)/text/%/define_text.inc.c: text/define_text.inc.c text/%/courses.h text/%/dialogs.h
+	$(CPP) $(CPPFLAGS) $< -o - -I text/$*/ | $(TEXTCONV) charmap.txt - $@
+
+$(BUILD_DIR)/include/level_headers.h: levels/level_headers.h.in
+	$(CPP) $(CPPFLAGS) -I . $< | sed -E 's|(.+)|#include "\1"|' > $@
+
+$(BUILD_DIR)/src/game/version_data.h: tools/make_version.sh
+	tools/make_version.sh $(CROSS) > $@
+
+$(BUILD_DIR)/assets/mario_anim_data.c: $(wildcard assets/anims/*.inc.c)
+	$(PYTHON) $(TOOLS_DIR)/mario_anims_converter.py > $@
+
+$(BUILD_DIR)/assets/demo_data.c: assets/demo_data.json $(wildcard assets/demos/*.bin)
+	$(PYTHON) $(TOOLS_DIR)/demo_data_converter.py assets/demo_data.json $(DEF_INC_CFLAGS) > $@
+
+$(BUILD_DIR)/bin/segment2.o: $(BUILD_DIR)/text/$(VERSION)/define_text.inc.c
+$(BUILD_DIR)/levels/scripts.o: $(BUILD_DIR)/include/level_headers.h
+$(BUILD_DIR)/src/game/version.o: $(BUILD_DIR)/src/game/version_data.h
+$(BUILD_DIR)/src/game/ingame_menu.o: $(BUILD_DIR)/include/text_strings.h
+$(BUILD_DIR)/src/game/hud.o: $(BUILD_DIR)/include/text_strings.h
+$(BUILD_DIR)/src/menu/file_select.o: $(BUILD_DIR)/include/text_strings.h
+$(BUILD_DIR)/src/menu/star_select.o: $(BUILD_DIR)/include/text_strings.h
+$(BUILD_DIR)/src/game/puppycam2.o: $(BUILD_DIR)/include/text_strings.h
+
+# Textures
+$(BUILD_DIR)/%: %.png
+	$(N64GRAPHICS) -s raw -i $@ -g $< -f $(lastword $(subst ., ,$@))
+
+$(BUILD_DIR)/%.inc.c: %.png
+	$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
+
+$(BUILD_DIR)/%.ci8.inc.c: %.ci8.png
+	$(BINPNG) $< $@ 8
+
+$(BUILD_DIR)/%.ci4.inc.c: %.ci4.png
+	$(BINPNG) $< $@ 4
+
+# Sound generation (64-bit little-endian for PC)
+$(ENDIAN_BITWIDTH): $(TOOLS_DIR)/determine-endian-bitwidth.c
+	$(CC) -c $(CFLAGS) -o $@.dummy2 $< 2>$@.dummy1; true
+	grep -o 'msgbegin --endian .* --bitwidth .* msgend' $@.dummy1 > $@.dummy2
+	head -n1 <$@.dummy2 | cut -d' ' -f2-5 > $@
+	rm -f $@.dummy1 $@.dummy2
+
+$(BUILD_DIR)/%.table: %.aiff
+	$(AIFF_EXTRACT_CODEBOOK) $< >$@
+
+$(BUILD_DIR)/%.aifc: $(BUILD_DIR)/%.table %.aiff
+	$(VADPCM_ENC) -c $^ $@
+
+$(SOUND_BIN_DIR)/sequences/%.m64: sound/sequences/%.s
+	$(PYTHON) $(TOOLS_DIR)/assemble_sound.py --sequence $@ $< $(SOUND_BIN_DIR)/bank_sets $(C_DEFINES)
+
+$(SOUND_BIN_DIR)/sound_data.ctl: sound/sound_banks/ $(SOUND_BANK_FILES) $(SOUND_SAMPLE_AIFCS) $(ENDIAN_BITWIDTH)
+	$(PYTHON) $(TOOLS_DIR)/assemble_sound.py $(BUILD_DIR)/sound/samples/ sound/sound_banks/ $(SOUND_BIN_DIR)/sound_data.ctl $(SOUND_BIN_DIR)/ctl_header $(SOUND_BIN_DIR)/sound_data.tbl $(SOUND_BIN_DIR)/tbl_header $(C_DEFINES) $$(cat $(ENDIAN_BITWIDTH))
+
+$(SOUND_BIN_DIR)/sound_data.tbl: $(SOUND_BIN_DIR)/sound_data.ctl
+	@true
+
+$(SOUND_BIN_DIR)/sequences.bin: $(SOUND_BANK_FILES) sound/sequences.json $(SOUND_SEQUENCE_DIRS) $(SOUND_SEQUENCE_FILES) $(ENDIAN_BITWIDTH)
+	$(PYTHON) $(TOOLS_DIR)/assemble_sound.py --sequences $@ $(SOUND_BIN_DIR)/sequences_header $(SOUND_BIN_DIR)/bank_sets sound/sound_banks/ sound/sequences.json $(SOUND_SEQUENCE_FILES) $(C_DEFINES) $$(cat $(ENDIAN_BITWIDTH))
+
+$(SOUND_BIN_DIR)/bank_sets: $(SOUND_BIN_DIR)/sequences.bin
+	@true
+
+$(SOUND_BIN_DIR)/sound_data.s: $(SOUND_BIN_DIR)/sound_data.ctl $(SOUND_BIN_DIR)/sound_data.tbl $(SOUND_BIN_DIR)/sequences.bin $(SOUND_BIN_DIR)/bank_sets
+	printf '.section .rdata, "dr"\n.globl gSoundDataADSR\ngSoundDataADSR:\n.incbin "$(SOUND_BIN_DIR)/sound_data.ctl"\n.balign 16\n.globl gSoundDataRaw\ngSoundDataRaw:\n.incbin "$(SOUND_BIN_DIR)/sound_data.tbl"\n.balign 16\n.globl gMusicData\ngMusicData:\n.incbin "$(SOUND_BIN_DIR)/sequences.bin"\n.balign 16\n.globl gBankSetsData\ngBankSetsData:\n.incbin "$(SOUND_BIN_DIR)/bank_sets"\n.balign 16\n' > $@
+
+$(SOUND_BIN_DIR)/sound_data.o: $(SOUND_BIN_DIR)/sound_data.s
+	$(CC) -c -o $@ $<
+
+# Compile C
+$(BUILD_DIR)/%.o: %.c
+	@echo "Compiling $<..."
+	$(CC) -c $(CFLAGS) -MMD -MF $(BUILD_DIR)/$*.d -o $@ $<
+
+$(BUILD_DIR)/%.o: $(BUILD_DIR)/%.c
+	@echo "Compiling $<..."
+	$(CC) -c $(CFLAGS) -MMD -MF $(BUILD_DIR)/$*.d -o $@ $<
+
+# Link EXE
+$(EXE): $(O_FILES)
+	@echo "Linking $(EXE)..."
+	$(LD) -o $@ $(O_FILES) $(LDFLAGS)
+
+clean:
+	rm -rf $(BUILD_DIR)
+
+-include $(DEP_FILES)
+
+ALL_PNG_INC := $(patsubst %.png,$(BUILD_DIR)/%.inc.c,$(filter-out textures/skyboxes/%,$(wildcard textures/*/*.png)))
+$(foreach file,$(wildcard bin/*.c),$(BUILD_DIR)/$(file:.c=.o)): $(ALL_PNG_INC)
+$(BUILD_DIR)/levels/ending/leveldata.o: $(BUILD_DIR)/levels/ending/cake.inc.c

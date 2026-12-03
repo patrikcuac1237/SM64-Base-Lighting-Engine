@@ -126,6 +126,7 @@ extern u8 _goddardSegmentStart[];
 extern u8 _goddardSegmentEnd[];
 
 // Here is stored the rom addresses of the global code segments. If you get rid of any, it's best to just write them as NULL.
+#ifdef TARGET_N64
 u32 ramP[5][2] = {
     {(u32)_buffersSegmentBssStart,      (u32)_buffersSegmentBssEnd},
     {(u32)_mainSegmentStart,            (u32)_mainSegmentEnd},
@@ -133,6 +134,9 @@ u32 ramP[5][2] = {
     {(u32)_framebuffersSegmentBssStart, (u32)_framebuffersSegmentBssEnd},
     {(u32)_goddardSegmentStart,         (u32)_goddardSegmentEnd},
 };
+#else
+u32 ramP[5][2] = { {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0} };
+#endif
 
 void puppyprint_calculate_ram_usage(void) {
     u32 temp[2];
@@ -686,6 +690,9 @@ void render_page_menu(void) {
 }
 
 void puppyprint_render_profiler(void) {
+#ifdef TARGET_PC
+    return;
+#endif
     OSTime first = osGetTime();
 
     print_set_envcolour(255, 255, 255, 255);
@@ -728,9 +735,24 @@ void get_average_perf_time(u32 *time, s32 is_rdp) {
 }
 
 void puppyprint_profiler_process(void) {
+#ifdef TARGET_PC
+    return;
+#endif
+    #ifdef TARGET_PC
+    bufferTime[perfIteration] = 0;
+#else
     bufferTime[perfIteration] = (IO_READ(DPC_BUFBUSY_REG));
+#endif
+      #ifdef TARGET_PC
+      tmemTime[perfIteration] = 0;
+#else
       tmemTime[perfIteration] = (IO_READ(DPC_TMEM_REG));
+#endif
+       #ifdef TARGET_PC
+       busTime[perfIteration] = 0;
+#else
        busTime[perfIteration] = (IO_READ(DPC_PIPEBUSY_REG));
+#endif
     OSTime newTime = osGetTime();
 
     if (fDebug && (gPlayer1Controller->buttonPressed & L_TRIG)) {
@@ -802,7 +824,9 @@ void puppyprint_profiler_process(void) {
 
     gLastOSTime = newTime;
     if (gGlobalTimer > 5) {
+        #ifndef TARGET_PC
         IO_WRITE(DPC_STATUS_REG, (DPC_CLR_CLOCK_CTR | DPC_CLR_CMD_CTR | DPC_CLR_PIPE_CTR | DPC_CLR_TMEM_CTR));
+#endif
     }
     if (perfIteration++ == (NUM_PERF_ITERATIONS - 1)) {
         perfIteration = 0;
@@ -812,6 +836,7 @@ void puppyprint_profiler_process(void) {
 #endif
 
 void print_set_envcolour(s32 r, s32 g, s32 b, s32 a) {
+    if (gDisplayListHead == NULL) return;
     if ((r != currEnv[0])
         || (g != currEnv[1])
         || (b != currEnv[2])
@@ -1025,8 +1050,11 @@ void print_small_text(s32 x, s32 y, const char *str, s32 align, s32 amount, s32 
 }
 
 s32 text_iterate_command(const char *str, s32 i, s32 runCMD) {
+    if (str == NULL) return 0;
+    s32 slen = (s32)strlen(str);
     s32 len = 0;
-    while ((str[i + len] != '>') && ((i + len) < (signed)strlen(str))) len++;
+    while (((i + len) < slen) && (str[i + len] != '>')) len++;
+    if ((i + len) >= slen) return 1;
     len++;
 
     if (runCMD) {

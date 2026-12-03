@@ -551,16 +551,17 @@ struct Surface *find_shadow_volume_from_list(struct SurfaceNode *surfaceNode, s3
         bottomNode = bottomNode->next;
         if (surf == NULL) break;
 
+        if (surf->normal.y > -0.01f && surf->normal.y < 0.01f) continue;
+
         u32 spec  = (surf->type >> 8) & 0xF;
         u32 light = (surf->type & 0xF);
 
-        // CONDICIÓN: Debe ser el Spec común Y tener light == 1
         if (spec != SPECFLAG_SHADOW_VOLUME || light != 1) continue;
-        
         if (!check_within_bounds_y_norm(x, z, surf)) continue;
 
         curBottomHeight = get_surface_height_at_location(x, z, surf);
-        
+        if (curBottomHeight != curBottomHeight) continue; // Proteccion extra contra NaN
+
         if (curBottomHeight >= y + buffer) {
             bottomHeight = curBottomHeight;
         }
@@ -572,15 +573,16 @@ struct Surface *find_shadow_volume_from_list(struct SurfaceNode *surfaceNode, s3
         topNode = topNode->next;
         if (surf == NULL) break;
 
+        if (surf->normal.y > -0.01f && surf->normal.y < 0.01f) continue;
+
         u32 spec  = (surf->type >> 8) & 0xF;
         u32 light = (surf->type & 0xF);
 
-        // CONDICIÓN: Debe ser el Spec común Y tener light == 0
         if (spec != SPECFLAG_SHADOW_VOLUME || light != 0) continue;
-        
         if (!check_within_bounds_y_norm(x, z, surf)) continue;
 
         curHeight = get_surface_height_at_location(x, z, surf);
+        if (curHeight != curHeight) continue; // Proteccion extra contra NaN
 
         if (bottomHeight != FLOOR_LOWER_LIMIT && curHeight > bottomHeight) continue;
 
@@ -592,6 +594,7 @@ struct Surface *find_shadow_volume_from_list(struct SurfaceNode *surfaceNode, s3
     }
     return floor;
 }
+
 
 f32 find_shadow_level(s32 x, s32 y, s32 z, struct Surface **pfloor) {
     f32 height = FLOOR_LOWER_LIMIT;

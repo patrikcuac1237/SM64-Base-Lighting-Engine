@@ -139,6 +139,8 @@ enum GoddardScene {
     CMD_PTR(NULL), \
     CMD_PTR(NULL), \
     CMD_PTR(entry)
+#define EXECUTE_WITH_CODE(seg, script, scriptEnd, entry, bssStart, bssEnd) EXECUTE(seg, script, scriptEnd, entry)
+#define EXIT_AND_EXECUTE_WITH_CODE(seg, script, scriptEnd, entry, bssStart, bssEnd) EXIT_AND_EXECUTE(seg, script, scriptEnd, entry)
 #else
 #define EXECUTE(seg, script, scriptEnd, entry) \
     CMD_BBH(LEVEL_CMD_LOAD_AND_EXECUTE, 0x18, seg), \
@@ -259,6 +261,7 @@ enum GoddardScene {
     CMD_PTR(NULL), \
     CMD_PTR(NULL)
 
+#define LOAD_RAW_WITH_CODE(seg, romStart, romEnd, bssStart, bssEnd) LOAD_RAW(seg, romStart, romEnd)
 #define LOAD_YAY0(seg, romStart, romEnd) \
     CMD_BBH(LEVEL_CMD_LOAD_YAY0, 0x0C, 0x0000), \
     CMD_PTR(NULL), \

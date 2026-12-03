@@ -234,6 +234,12 @@ void *create_skybox_ortho_matrix(s8 player) {
     f32 bottom = sSkyBoxInfo[player].scaledY - SCREEN_HEIGHT;
     f32 top = sSkyBoxInfo[player].scaledY;
     Mtx *mtx = alloc_display_list(sizeof(*mtx));
+    if (left == right) {
+        right = left + 1.0f;
+    }
+    if (bottom == top) {
+        top = bottom + 1.0f;
+    }
 
 #ifdef WIDESCREEN
     f32 half_width = (4.0f / 3.0f) / GFX_DIMENSIONS_ASPECT_RATIO * SCREEN_CENTER_X;

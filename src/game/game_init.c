@@ -1,3 +1,8 @@
+#include <stdio.h>
+
+#ifdef TARGET_PC
+#include <stdio.h>
+#endif
 #include <ultra64.h>
 
 #include "sm64.h"
@@ -285,11 +290,12 @@ void create_gfx_task_structure(void) {
     gGfxSPTask->task.t.type = M_GFXTASK;
     gGfxSPTask->task.t.ucode_boot = rspbootTextStart;
     gGfxSPTask->task.t.ucode_boot_size = ((u8 *) rspbootTextEnd - (u8 *) rspbootTextStart);
-#if defined(F3DEX_GBI_SHARED) && defined(OBJECTS_REJ)
+#if defined(F3DEX_GBI_3) || (defined(F3DEX_GBI_SHARED) && defined(OBJECTS_REJ))
     gGfxSPTask->task.t.flags = (OS_TASK_LOADABLE | OS_TASK_DP_WAIT);
 #else
     gGfxSPTask->task.t.flags = 0x0;
 #endif
+
 #ifdef  F3DEX_GBI_3
     gGfxSPTask->task.t.ucode = gspF3DEX3_BrZTextStart;
     gGfxSPTask->task.t.ucode_data = gspF3DEX3_BrZDataStart;
@@ -408,6 +414,11 @@ void render_init(void) {
 #ifdef DEBUG_FORCE_CRASH_ON_BOOT
     FORCE_CRASH
 #endif
+#ifdef TARGET_PC
+    gIsConsole = FALSE;
+    gBorderHeight = BORDER_HEIGHT_EMULATOR;
+    gIsVC = FALSE;
+#else
     if (IO_READ(DPC_PIPEBUSY_REG) == 0) {
         gIsConsole = FALSE;
         gBorderHeight = BORDER_HEIGHT_EMULATOR;
@@ -416,6 +427,7 @@ void render_init(void) {
         gIsConsole = TRUE;
         gBorderHeight = BORDER_HEIGHT_CONSOLE;
     }
+#endif
 
     gGfxPool = &gGfxPools[0];
     set_segment_base_addr(SEGMENT_RENDER, gGfxPool->buffer);
@@ -429,9 +441,9 @@ void render_init(void) {
 
     // Skip incrementing the initial framebuffer index on emulators so that they display immediately as the Gfx task finishes
     // VC probably emulates osViSwapBuffer accurately so instant patch breaks VC compatibility
-    if (gIsConsole || gIsVC) { // Read RDP Clock Register, has a value of zero on emulators
+    /*if (gIsConsole || gIsVC) { // Read RDP Clock Register, has a value of zero on emulators
         sRenderingFramebuffer++;
-    }
+    }*/
     gGlobalTimer++;
 }
 
@@ -455,12 +467,15 @@ void select_gfx_pool(void) {
  */
 //#define UNLOCK_FPS
 void display_and_vsync(void) {
+#ifndef TARGET_PC
     osRecvMesg(&gGfxVblankQueue, &gMainReceivedMesg, OS_MESG_BLOCK);
+#endif
     if (gGoddardVblankCallback != NULL) {
         gGoddardVblankCallback();
         gGoddardVblankCallback = NULL;
     }
     exec_display_list(&gGfxPool->spTask);
+#ifndef TARGET_PC
 #ifndef UNLOCK_FPS
     osRecvMesg(&gGameVblankQueue, &gMainReceivedMesg, OS_MESG_BLOCK);
 #endif
@@ -468,15 +483,7 @@ void display_and_vsync(void) {
 #ifndef UNLOCK_FPS
     osRecvMesg(&gGameVblankQueue, &gMainReceivedMesg, OS_MESG_BLOCK);
 #endif
-    // Skip swapping buffers on emulator so that they display immediately as the Gfx task finishes
-    if (gIsConsole || gIsVC) { // Read RDP Clock Register, has a value of zero on emulators
-        if (++sRenderedFramebuffer == 3) {
-            sRenderedFramebuffer = 0;
-        }
-        if (++sRenderingFramebuffer == 3) {
-            sRenderingFramebuffer = 0;
-        }
-    }
+#endif
     gGlobalTimer++;
 }
 #if !defined(DISABLE_DEMO) && defined(KEEP_MARIO_HEAD)
@@ -741,6 +748,8 @@ void setup_game_memory(void) {
 /**
  * Main game loop thread. Runs forever as long as the game continues.
  */
+static struct LevelCommand *sLevelScriptAddr = NULL;
+
 void thread5_game_loop(UNUSED void *arg) {
 #if PUPPYPRINT_DEBUG
     OSTime lastTime = 0;
@@ -765,7 +774,8 @@ void thread5_game_loop(UNUSED void *arg) {
     set_vblank_handler(2, &gGameVblankHandler, &gGameVblankQueue, (OSMesg) 1);
 
     // Point address to the entry point into the level script data.
-    struct LevelCommand *addr = segmented_to_virtual(level_script_entry);
+    static struct LevelCommand *addr;
+    addr = segmented_to_virtual(level_script_entry);
 
     play_music(SEQ_PLAYER_SFX, SEQUENCE_ARGS(0, SEQ_SOUND_PLAYER), 0);
     set_sound_mode(save_file_get_sound_mode());
@@ -775,12 +785,28 @@ void thread5_game_loop(UNUSED void *arg) {
     gConfig.MovesChange = save_file_get__moves_change();
     render_init();
 
+#ifdef TARGET_PC
+    sLevelScriptAddr = addr;
+}
+
+void game_loop_one_iteration(void) {
+#if PUPPYPRINT_DEBUG
+    OSTime lastTime = 0;
+#endif
+    struct LevelCommand *addr = sLevelScriptAddr;
+    {
+#else
     while (TRUE) {
+#endif
         fast_profiler_frame_setup();
         // If the reset timer is active, run the process to reset the game.
         if (gResetTimer != 0) {
             draw_reset_bars();
+#ifdef TARGET_PC
+            return;
+#else
             continue;
+#endif
         }
 #if PUPPYPRINT_DEBUG
         while (TRUE) {
@@ -832,6 +858,9 @@ void thread5_game_loop(UNUSED void *arg) {
 #endif
 
         display_and_vsync();
+#ifdef TARGET_PC
+        sLevelScriptAddr = addr;
+#endif
 #ifdef VANILLA_DEBUG
         // when debug info is enabled, print the "BUF %d" information.
         if (gShowDebugText) {

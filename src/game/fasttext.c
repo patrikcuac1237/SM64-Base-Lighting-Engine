@@ -7,6 +7,15 @@
 
 #define G_CC_TEXT PRIMITIVE, 0, TEXEL0, 0, 0, 0, 0, TEXEL0
 
+#ifdef _WIN32
+__asm__(
+ ".section .rdata, \"dr\"\n"
+ ".global fastfont\n"
+ "fastfont:\n"
+ ".incbin \"src/game/newfont2_swapped.bin\"\n"
+ ".text\n"
+);
+#else
 __asm__(
  ".section \".rodata\", \"a\", @progbits\n"
  ".global fastfont\n"
@@ -14,6 +23,7 @@ __asm__(
  ".incbin \"src/game/newfont2_swapped.bin\"\n"
  ".previous\n"
 );
+#endif
 
 extern u8 fastfont[];
 

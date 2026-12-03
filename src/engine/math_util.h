@@ -454,6 +454,7 @@ extern f32 gSineTable[];
 #define ABS(x)  (((x) > 0) ? (x) : -(x))
 
 /// From Wiseguy
+#ifdef TARGET_N64
 ALWAYS_INLINE s32 roundf(f32 in) {
     f32 tmp;
     s32 out;
@@ -470,6 +471,14 @@ static ALWAYS_INLINE float absf(f32 x) {
     __asm__("abs.s %0,%1" : "=f" (ret) : "f" (x));
     return ret;
 }
+#else
+static ALWAYS_INLINE s32 round_float(f32 in) {
+    return (s32)(in >= 0.0f ? (in + 0.5f) : (in - 0.5f));
+}
+static ALWAYS_INLINE float absf(f32 x) {
+    return x < 0.0f ? -x : x;
+}
+#endif
 static ALWAYS_INLINE s32 absi(s32 a0) {
     register s32 t0 = a0 >> 31;
     return ((a0 ^ t0) - t0);

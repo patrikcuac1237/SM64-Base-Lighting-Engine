@@ -1177,11 +1177,13 @@ void audio_reset_session(struct AudioSessionSettings *preset, s32 presetId) {
         init_reverb_us(presetId);
         bzero(&gAiBuffers[0][0], (AIBUFFER_LEN * NUMAIBUFFERS));
         gAudioFrameCount = 0;
+#ifndef TARGET_PC
         if (!gIsVC) {
             while (gAudioFrameCount < 1) {
                 // spin
             }
         }
+#endif
         bzero(&gAiBuffers[0][0], (AIBUFFER_LEN * NUMAIBUFFERS));
         return;
     }

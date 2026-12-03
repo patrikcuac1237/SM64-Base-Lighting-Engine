@@ -98,7 +98,9 @@ extern "C" {
 
 /* Address translation routines and macros */
 
+#ifdef TARGET_N64
 extern u32   osVirtualToPhysical(void *vaddr);
+#endif
 extern void *osPhysicalToVirtual(u32   paddr);
 
 

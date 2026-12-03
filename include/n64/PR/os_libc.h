@@ -87,7 +87,9 @@ extern "C" {
 #endif
 /* Printf */
 
+#ifdef TARGET_N64
 extern int		sprintf(char *s, const char *fmt, ...);
+#endif
 extern void		osSyncPrintf(const char *fmt, ...);
 
 

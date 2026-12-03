@@ -1497,6 +1497,11 @@ static ALWAYS_INLINE float construct_float(const float f)
     float f_out;
     u32 i = *(u32*)(&f);
 
+#ifndef TARGET_N64
+    union { u32 u; f32 f; } conv;
+    conv.u = i;
+    return conv.f;
+#else
     if (!__builtin_constant_p(i))
     {
         return *(float*)(&i);
@@ -1526,6 +1531,7 @@ static ALWAYS_INLINE float construct_float(const float f)
                          : "=f"(f_out)
                          : "r"(r));
     return f_out;
+#endif
 }
 
 // Converts a floating point matrix to a fixed point matrix
@@ -1533,38 +1539,12 @@ static ALWAYS_INLINE float construct_float(const float f)
 __attribute__((optimize("Os")))
 void mtxf_to_mtx_fast(s16* dst, float* src)
 {
-    float scale = construct_float(65536.0f / WORLD_SCALE);
-    // Iterate over pairs of values in the input matrix
-    for (int i = 0; i < 8; i++)
-    {
-        // Read the first input in the current pair
-        float a = src[2 * i + 0];
-
-        // Convert the first input to fixed
-        s32 a_int = (s32)(a * scale);
-        dst[2 * i +  0] = (s16)(a_int >> 16);
-        dst[2 * i + 16] = (s16)(a_int >>  0);
-
-        // If this is the left half of the matrix, convert the second input to fixed
-        if ((i & 1) == 0)
-        {
-            // Read the second input in the current pair
-            float b = src[2 * i + 1];
-            s32 b_int = (s32)(b * scale);
-            dst[2 * i +  1] = (s16)(b_int >> 16);
-            dst[2 * i + 17] = (s16)(b_int >>  0);
+    float mf[4][4];
+    float inv = 1.0f / WORLD_SCALE;
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 4; j++) {
+            mf[i][j] = src[i * 4 + j] * inv;
         }
-        // Otherwise, skip the second input because column 4 will always be zero
-        // Row 4 column 4 is handled after the loop.
-        else
-        {
-            dst[2 * i +  1] = 0;
-            dst[2 * i + 17] = 0;
-        }
-
     }
-    // Write 1.0 to the bottom right entry in the output matrix
-    // The low half was already set to zero in the loop, so we only need
-    //  to set the top half.
-    dst[15] = 1;
+    guMtxF2L(mf, (Mtx *)dst);
 }

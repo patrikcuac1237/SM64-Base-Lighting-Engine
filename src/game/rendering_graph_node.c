@@ -173,6 +173,7 @@ ALIGNED16 struct GraphNodeHeldObject *gCurGraphNodeHeldObject = NULL;
 u16 gAreaUpdateCounter = 0;
 LookAt* gCurLookAt;
 
+#ifdef TARGET_N64
 static ALWAYS_INLINE float nul_without_loop(float a, float b) {
     float ret;
     __asm__("nul.s %0, %1, %2" : "=f"(ret) : "f"(a), "f"(b));
@@ -182,6 +183,15 @@ static ALWAYS_INLINE float nul_without_loop(float a, float b) {
 static ALWAYS_INLINE void swl(void *addr, s32 val, const int offset) {
     __asm__("swl %1, %2(%0)" : : "g"(addr), "g"(val), "I"(offset));
 }
+#else
+static ALWAYS_INLINE float nul_without_loop(float a, float b) {
+    return a * b;
+}
+
+static ALWAYS_INLINE void swl(void *addr, s32 val, const int offset) {
+    *(s32 *)((u8 *)addr + offset) = val;
+}
+#endif
 
 #if SILHOUETTE
 // AA_EN        Enable anti aliasing (not actually used for AA in this case).
@@ -498,7 +508,9 @@ void geo_process_master_list(struct GraphNodeMasterList *node) {
         f32 right = (gCurGraphNodeRoot->x + gCurGraphNodeRoot->width) * scale;
         f32 top = (gCurGraphNodeRoot->y - gCurGraphNodeRoot->height) * scale;
         f32 bottom = (gCurGraphNodeRoot->y + gCurGraphNodeRoot->height) * scale;
-
+        if (left == right || bottom == top) {
+            return;
+        }
         guOrtho(mtx, left, right, bottom, top, -2.0f, 2.0f, 1.0f);
         gSPPerspNormalize(gDisplayListHead++, 0xFFFF);
         gSPMatrix(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(mtx), G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
@@ -2110,7 +2122,6 @@ Gfx *createResetLightsDl(void) {
  */
 void geo_process_object(struct Object *node) {
     s32 i;
-    Vec3f finalScale; // Variable temporal para la escala final calculada
     if (node->header.gfx.areaIndex == gCurGraphNodeRoot->areaIndex) {
         if (node->header.gfx.throwMatrix != NULL) {
             mtxf_scale_vec3f(gMatStack[gMatStackIndex + 1], *node->header.gfx.throwMatrix, node->header.gfx.scale);
@@ -2143,9 +2154,10 @@ void geo_process_object(struct Object *node) {
             // Put the lights on every layer, this can be optimized in the future
             // It will require some geolayout command to specify which layers this object uses
             // Maybe this can be implemented in a GEO_ASM call, where the parameter is a layer mask
-            for (i = LAYER_FORCE; i <= LAYER_TRANSPARENT_INTER; i++)
-            {
-                geo_append_display_list(pointLightsDl, i);
+            if (pointLightsDl != NULL) {
+                for (i = LAYER_FORCE; i <= LAYER_TRANSPARENT_INTER; i++) {
+                    geo_append_display_list(pointLightsDl, i);
+                }
             }
             gMatStackIndex--;
             inc_mat_stack();
@@ -2164,23 +2176,10 @@ void geo_process_object(struct Object *node) {
                 geo_process_node_and_siblings(node->header.gfx.node.children);
             }
         }
-        if (pointLightsDl != sDefaultObjLightsDl) {
+        if (pointLightsDl != NULL) {
             Gfx* resetLightsDl = createResetLightsDl();
             for (i = LAYER_OPAQUE; i <= LAYER_TRANSPARENT_DECAL; i++) {
                 geo_append_display_list(resetLightsDl, i);
-            }
-        }
-        if (node->header.gfx.areaIndex == gCurGraphNodeRoot->areaIndex) {
-
-            if (node->header.gfx.throwMatrix != NULL) {
-                // Usamos finalScale en lugar de node->header.gfx.scale
-                mtxf_scale_vec3f(gMatStack[gMatStackIndex + 1], *node->header.gfx.throwMatrix, finalScale);
-            } else if (node->header.gfx.node.flags & GRAPH_RENDER_BILLBOARD) {
-                mtxf_billboard(gMatStack[gMatStackIndex + 1], gMatStack[gMatStackIndex],
-                            node->header.gfx.pos, finalScale, (gCurGraphNodeCamera != NULL ? gCurGraphNodeCamera->roll : 0));
-            } else {
-                mtxf_rotate_zxy_and_translate(gMatStack[gMatStackIndex + 1], node->header.gfx.pos, node->header.gfx.angle);
-                mtxf_scale_vec3f(gMatStack[gMatStackIndex + 1], gMatStack[gMatStackIndex + 1], finalScale);
             }
         }
 
@@ -2189,6 +2188,7 @@ void geo_process_object(struct Object *node) {
         node->header.gfx.throwMatrix = NULL;
     }
 }
+
 
 /**
  * Process an object parent node. Temporarily assigns itself as the parent of
@@ -2448,7 +2448,6 @@ void geo_process_root(struct GraphNodeRoot *node, Vp *b, Vp *c, s32 clearColor) 
         clear_framebuffer(clearColor);
         make_viewport_clip_rect(c);
     }
-
 
     mtxf_identity(gMatStack[gMatStackIndex]);
     mtxf_to_mtx(initialMatrix, gMatStack[gMatStackIndex]);

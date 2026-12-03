@@ -132,6 +132,9 @@ static void update_rdp_timers() {
 }
 
 void fast_profiler_print_times() {
+#ifdef TARGET_PC
+    return;
+#endif
     u32 microseconds[PROFILER_TIME_COUNT];
     char text_buffer[196];
 

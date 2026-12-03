@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <ultra64.h>
 #ifdef NO_SEGMENTED_MEMORY
 #include <string.h>

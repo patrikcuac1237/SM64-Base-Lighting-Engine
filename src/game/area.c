@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <PR/ultratypes.h>
 
 #include "config.h"
