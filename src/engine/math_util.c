@@ -1537,6 +1537,7 @@ static ALWAYS_INLINE float construct_float(const float f)
 // Converts a floating point matrix to a fixed point matrix
 // Makes some assumptions about certain fields in the matrix, which will always be true for valid matrices.
 __attribute__((optimize("Os")))
+#ifdef TARGET_PC
 void mtxf_to_mtx_fast(s16* dst, float* src)
 {
     float mf[4][4];
@@ -1548,3 +1549,29 @@ void mtxf_to_mtx_fast(s16* dst, float* src)
     }
     guMtxF2L(mf, (Mtx *)dst);
 }
+#else
+void mtxf_to_mtx_fast(s16* dst, float* src)
+{
+    float scale = construct_float(65536.0f / WORLD_SCALE);
+    for (int i = 0; i < 8; i++)
+    {
+        float a = src[2 * i + 0];
+        s32 a_int = (s32)(a * scale);
+        dst[2 * i +  0] = (s16)(a_int >> 16);
+        dst[2 * i + 16] = (s16)(a_int >>  0);
+        if ((i & 1) == 0)
+        {
+            float b = src[2 * i + 1];
+            s32 b_int = (s32)(b * scale);
+            dst[2 * i +  1] = (s16)(b_int >> 16);
+            dst[2 * i + 17] = (s16)(b_int >>  0);
+        }
+        else
+        {
+            dst[2 * i +  1] = 0;
+            dst[2 * i + 17] = 0;
+        }
+    }
+    dst[15] = 1;
+}
+#endif
