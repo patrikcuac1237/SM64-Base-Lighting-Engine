@@ -110,9 +110,9 @@ void min_max_3s(s16 a, s16 b, s16 c, s16 *min, s16 *max) { min_max_3_func(a, b, 
     ((destFmt *) dest)[2] = z;                       \
 }
 void *vec3f_copy (Vec3f dest, const Vec3f src) { 
-    register x = ((u32 *) src)[0];
-    register y = ((u32 *) src)[1];
-    register z = ((u32 *) src)[2];
+    register u32 x = ((u32 *) src)[0];
+    register u32 y = ((u32 *) src)[1];
+    register u32 z = ((u32 *) src)[2];
     ((u32 *)dest)[0] = x;
     ((u32 *)dest)[1] = y;
     ((u32 *)dest)[2] = z;
@@ -596,7 +596,6 @@ void mtxf_billboard(Mat4 dest, Mat4 mtx, Vec3f position, Vec3f scale, s32 angle)
     dest[1][0] *= sy; dest[1][1] *= sy; dest[1][2] *= sy;
     dest[2][0] *= sz; dest[2][1] *= sz; dest[2][2] *= sz;
     vec3f_copy(dest[3], position);
-    vec3f_add(dest[3], mtx[3]);
     dest[3][3] = 1.0f;
 }
 
@@ -1544,7 +1543,7 @@ void mtxf_to_mtx_fast(s16* dst, float* src)
     float inv = 1.0f / WORLD_SCALE;
     for (int i = 0; i < 4; i++) {
         for (int j = 0; j < 4; j++) {
-            mf[i][j] = src[i * 4 + j] * inv;
+            mf[i][j] = (i == 3 && j == 3) ? src[i * 4 + j] : (src[i * 4 + j] * inv);
         }
     }
     guMtxF2L(mf, (Mtx *)dst);
@@ -1552,26 +1551,13 @@ void mtxf_to_mtx_fast(s16* dst, float* src)
 #else
 void mtxf_to_mtx_fast(s16* dst, float* src)
 {
-    float scale = construct_float(65536.0f / WORLD_SCALE);
-    for (int i = 0; i < 8; i++)
-    {
-        float a = src[2 * i + 0];
-        s32 a_int = (s32)(a * scale);
-        dst[2 * i +  0] = (s16)(a_int >> 16);
-        dst[2 * i + 16] = (s16)(a_int >>  0);
-        if ((i & 1) == 0)
-        {
-            float b = src[2 * i + 1];
-            s32 b_int = (s32)(b * scale);
-            dst[2 * i +  1] = (s16)(b_int >> 16);
-            dst[2 * i + 17] = (s16)(b_int >>  0);
-        }
-        else
-        {
-            dst[2 * i +  1] = 0;
-            dst[2 * i + 17] = 0;
+    float mf[4][4];
+    float inv = 1.0f / WORLD_SCALE;
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 4; j++) {
+            mf[i][j] = (i == 3 && j == 3) ? src[i * 4 + j] : (src[i * 4 + j] * inv);
         }
     }
-    dst[15] = 1;
+    guMtxF2L(mf, (Mtx *)dst);
 }
 #endif

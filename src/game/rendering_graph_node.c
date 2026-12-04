@@ -301,6 +301,14 @@ void switch_ucode(s32 ucode) {
 #define LOWER_FIXED(x) ((int)((unsigned int)((x) * 0x10000) & 0xFFFF))
 
 // Fixed-point identity matrix with the inverse of world scale
+#ifdef TARGET_PC
+Mtx identityMatrixWorldScale = {{
+    {0x00000000, 0x00000000, 0x00000000, 0x00000000},
+    {0x00000000, 0x00000000, 0x00000000, 0x00010000},
+    {0x00004000, 0x00004000, 0x40000000, 0x00000000},
+    {0x00000000, 0x00000000, 0x00000000, 0x00000000}
+}};
+#else
 Mtx identityMatrixWorldScale = {{
     {UPPER_FIXED(1.0f / WORLD_SCALE) << 16, 0x00000000,
      UPPER_FIXED(1.0f / WORLD_SCALE) <<  0, 0x00000000},
@@ -311,6 +319,7 @@ Mtx identityMatrixWorldScale = {{
     {0x00000000,                            LOWER_FIXED(1.0f / WORLD_SCALE) << 16,
      0x00000000,                            LOWER_FIXED(1.0f)               <<  0}
 }};
+#endif
 
 /**
  * Process a master list node. This has been modified, so now it runs twice, for each microcode.
@@ -2024,9 +2033,9 @@ s32 obj_is_in_view(struct GraphNodeObject *node) {
     s16 cullingRadius;
 
     if (geo != NULL && geo->type == GRAPH_NODE_TYPE_CULLING_RADIUS) {
-        cullingRadius = ((struct GraphNodeCullingRadius *) geo)->cullingRadius;
+        cullingRadius = ((struct GraphNodeCullingRadius *) geo)->cullingRadius * WORLD_SCALE;
     } else {
-        cullingRadius = 300;
+        cullingRadius = 300 * WORLD_SCALE;
     }
 
     // Don't render if the object is close to or behind the camera
@@ -2123,6 +2132,13 @@ Gfx *createResetLightsDl(void) {
 void geo_process_object(struct Object *node) {
     s32 i;
     if (node->header.gfx.areaIndex == gCurGraphNodeRoot->areaIndex) {
+        if (node->header.gfx.node.flags & GRAPH_RENDER_BILLBOARD) {
+            if (node->header.gfx.pos[0] == 0.0f && node->header.gfx.pos[1] == 0.0f && node->header.gfx.pos[2] == 0.0f) {
+                node->header.gfx.pos[0] = node->oPosX;
+                node->header.gfx.pos[1] = node->oPosY;
+                node->header.gfx.pos[2] = node->oPosZ;
+            }
+        }
         if (node->header.gfx.throwMatrix != NULL) {
             mtxf_scale_vec3f(gMatStack[gMatStackIndex + 1], *node->header.gfx.throwMatrix, node->header.gfx.scale);
         } else if (node->header.gfx.node.flags & GRAPH_RENDER_BILLBOARD) {

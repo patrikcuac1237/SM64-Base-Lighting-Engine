@@ -707,9 +707,20 @@ static void import_texture(int tile) {
         return;
     }
 
-    uint64_t tex_sig = 0;
-    if (rdp.loaded_texture[tile].addr != NULL && rdp.loaded_texture[tile].size_bytes >= 8) {
-        memcpy(&tex_sig, rdp.loaded_texture[tile].addr, sizeof(tex_sig));
+    uint64_t tex_sig = 1469598103934665603ULL;
+    if (rdp.loaded_texture[tile].addr != NULL && rdp.loaded_texture[tile].size_bytes > 0) {
+        uint32_t nb = rdp.loaded_texture[tile].size_bytes;
+        if (nb > 8192) nb = 8192;
+        for (uint32_t bi = 0; bi < nb; bi++) {
+            tex_sig ^= rdp.loaded_texture[tile].addr[bi];
+            tex_sig *= 1099511628211ULL;
+        }
+    }
+    if (fmt == G_IM_FMT_CI && rdp.palette != NULL) {
+        for (uint32_t pi = 0; pi < 64; pi++) {
+            tex_sig ^= rdp.palette[pi];
+            tex_sig *= 1099511628211ULL;
+        }
     }
     uintptr_t tile_dim_sig = ((uintptr_t)rdp.texture_tile.lrs << 16) ^ (uintptr_t)rdp.texture_tile.lrt ^ ((uintptr_t)rdp.texture_tile.line_size_bytes << 8) ^ ((uintptr_t)rdp.texture_tile.masks << 4) ^ (uintptr_t)rdp.texture_tile.maskt;
     const uint8_t *cache_addr = (const uint8_t *)((uintptr_t)rdp.loaded_texture[tile].addr ^ (uintptr_t)tex_sig ^ tile_dim_sig ^ ((fmt == G_IM_FMT_CI) ? (uintptr_t)rdp.palette : 0));
@@ -1589,7 +1600,7 @@ static void gfx_dp_load_tlut(uint8_t tile, uint32_t high_index) {
 static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t lrs, uint32_t dxt) {
     if (tile == 1) return;
     SUPPORT_CHECK(tile == G_TX_LOADTILE || tile == 6);
-    if (tile == 6 && rdp.texture_tile.fmt != G_IM_FMT_CI) rdp.texture_to_load.tile_number = 1;
+    if (tile == 6 && rdp.texture_tile.fmt != G_IM_FMT_CI) rdp.texture_to_load.tile_number = 1; else rdp.texture_to_load.tile_number = 0;
     SUPPORT_CHECK(uls == 0);
     SUPPORT_CHECK(ult == 0);
     
@@ -1620,7 +1631,7 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
 static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t lrs, uint32_t lrt) {
     if (tile == 1) return;
     SUPPORT_CHECK(tile == G_TX_LOADTILE || tile == 6);
-    if (tile == 6) rdp.texture_to_load.tile_number = 1;
+    if (tile == 6) rdp.texture_to_load.tile_number = 1; else rdp.texture_to_load.tile_number = 0;
 
     uint32_t word_size_shift = 0;
     switch (rdp.texture_to_load.siz) {
@@ -2153,7 +2164,7 @@ static void gfx_run_dl(Gfx* cmd) {
                                 Aa0 != Aa1 || Ab0 != Ab1 || Ac0 != Ac1 || Ad0 != Ad1);
                 s_double_texel0_shade = false;
                 uint32_t rgb_final = color_comb(a0, b0, c0, d0);
-                uint32_t alp_final = alpha_comb(Aa0, Ab0, Ac0, Ad0);
+                uint32_t alp_final = color_comb(Aa0, Ab0, Ac0, Ad0);
                 if (is_2cyc) {
                     s_cycle2_mult_shade = (a1 == 0 && b1 == 15 && c1 == 4 && d1 == 7);
                     s_texel_mult_sa_shade = ((a0 == 1 || a0 == 4) && b0 == 15 && c0 == 11 && d0 == 7 && a1 == 0 && b1 == 15 && (c1 == 4 || c1 == 2) && d1 == 7);
@@ -2184,7 +2195,7 @@ static void gfx_run_dl(Gfx* cmd) {
                         if (Ab1 == 0) Ab1 = Ad0;
                         if (Ac1 == 0) Ac1 = Ad0;
                         if (Ad1 == 0) Ad1 = Ad0;
-                        alp_final = alpha_comb(Aa1, Ab1, Ac1, Ad1);
+                        alp_final = color_comb(Aa1, Ab1, Ac1, Ad1);
                     } else if (Aa1 == 7 && Ab1 == 7 && Ac1 == 7 && Ad1 != 0) {
                         alp_final = color_comb(7, 7, 7, Ad1);
                     }
