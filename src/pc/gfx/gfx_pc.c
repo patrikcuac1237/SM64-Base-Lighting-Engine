@@ -37,6 +37,9 @@ static LONG WINAPI crash_handler(EXCEPTION_POINTERS *ep) {
 #define _LANGUAGE_C
 #endif
 #include <PR/gbi.h>
+#ifndef F3DEX_GBI_2
+#define F3DEX_GBI_2 1
+#endif
 
 #include "config.h"
 
@@ -69,7 +72,7 @@ static LONG WINAPI crash_handler(EXCEPTION_POINTERS *ep) {
 #define RATIO_Y (gfx_current_dimensions.height / (2.0f * HALF_SCREEN_HEIGHT))
 
 #define MAX_BUFFERED 256
-#define MAX_LIGHTS 2
+#define MAX_LIGHTS 12
 #define MAX_VERTICES 64
 
 #ifdef EXTERNAL_DATA
@@ -95,6 +98,7 @@ struct LoadedVertex {
     float x, y, z, w;
     float u, v;
     struct RGBA color;
+    uint8_t fog;
     uint8_t clip_rej;
 };
 
@@ -105,7 +109,7 @@ struct TextureHashmapNode {
     uint8_t fmt, siz;
     
     uint32_t texture_id;
-    uint8_t cms, cmt;
+    uint8_t cms, cmt, masks, maskt;
     bool linear_filter;
 };
 static struct {
@@ -115,7 +119,7 @@ static struct {
 } gfx_texture_cache;
 
 struct ColorCombiner {
-    uint32_t cc_id;
+    uint64_t cc_id;
     struct ShaderProgram *prg;
     uint8_t shader_input_mapping[2][4];
 };
@@ -129,8 +133,16 @@ static struct RSP {
     
     float MP_matrix[4][4];
     float P_matrix[4][4];
+    float proj_matrix_stack[11][4][4];
+    uint8_t proj_matrix_stack_size;
     
     Light_t current_lights[MAX_LIGHTS + 1];
+    int16_t cam_pos[3];
+    LookAt_t lookat[2];
+    bool point_lights_enabled;
+    uint16_t ao_ambient, ao_directional, ao_point;
+    int16_t attr_offset_s, attr_offset_t;
+    int16_t fresnel_scale, fresnel_offset;
     float current_lights_coeffs[MAX_LIGHTS][3];
     float current_lookat_coeffs[2][3]; // lookat_x, lookat_y
     uint8_t current_num_lights; // includes ambient light
@@ -144,7 +156,7 @@ static struct RSP {
         uint16_t s, t;
     } texture_scaling_factor;
     
-    struct LoadedVertex loaded_vertices[MAX_VERTICES + 4];
+    struct LoadedVertex loaded_vertices[128];
 } rsp;
 
 static struct RDP {
@@ -164,15 +176,17 @@ static struct RDP {
         uint8_t cms, cmt;
         uint16_t uls, ult, lrs, lrt; // U10.2
         uint32_t line_size_bytes;
-    } texture_tile;
+        uint8_t masks, maskt;
+} texture_tile;
     bool textures_changed[2];
     
     uint32_t other_mode_l, other_mode_h;
-    uint32_t combine_mode;
+    uint64_t combine_mode;
     
     struct RGBA env_color, prim_color, fog_color, fill_color;
     struct XYWidthHeight viewport, scissor;
     bool viewport_or_scissor_changed;
+    bool viewport_flip_y;
     void *z_buf_address;
     void *color_image_address;
 } rdp;
@@ -245,22 +259,22 @@ static struct ShaderProgram *gfx_lookup_or_create_shader_program(uint32_t shader
     return prg;
 }
 
-static void gfx_generate_cc(struct ColorCombiner *comb, uint32_t cc_id) {
+static void gfx_generate_cc(struct ColorCombiner *comb, uint64_t cc_id) {
     uint8_t c[2][4];
-    uint32_t shader_id = (cc_id >> 24) << 24;
+    uint32_t shader_id = (uint32_t)((cc_id >> 32) << 24);
     uint8_t shader_input_mapping[2][4] = {{0}};
     for (int i = 0; i < 4; i++) {
-        c[0][i] = (cc_id >> (i * 3)) & 7;
-        c[1][i] = (cc_id >> (12 + i * 3)) & 7;
+        c[0][i] = (cc_id >> (i * 4)) & 0xF;
+        c[1][i] = (cc_id >> (16 + i * 4)) & 0xF;
     }
     for (int i = 0; i < 2; i++) {
         if (c[i][0] == c[i][1] || c[i][2] == CC_0) {
             c[i][0] = c[i][1] = c[i][2] = 0;
         }
-        uint8_t input_number[8] = {0};
-        int next_input_number = SHADER_INPUT_1;
+        uint8_t input_number[16] = {0};
+        uint8_t next_input_number = 1;
         for (int j = 0; j < 4; j++) {
-            int val = 0;
+            uint8_t val = 0;
             switch (c[i][j]) {
                 case CC_0:
                     break;
@@ -277,6 +291,8 @@ static void gfx_generate_cc(struct ColorCombiner *comb, uint32_t cc_id) {
                 case CC_SHADE:
                 case CC_ENV:
                 case CC_LOD:
+                case CC_1:
+                case CC_SHADE_ALPHA:
                     if (input_number[c[i][j]] == 0) {
                         shader_input_mapping[i][next_input_number - 1] = c[i][j];
                         input_number[c[i][j]] = next_input_number++;
@@ -287,12 +303,15 @@ static void gfx_generate_cc(struct ColorCombiner *comb, uint32_t cc_id) {
             shader_id |= val << (i * 12 + j * 3);
         }
     }
+    if (shader_id & (1U << 30)) {
+        shader_input_mapping[0][2] = CC_SHADE;
+    }
     comb->cc_id = cc_id;
     comb->prg = gfx_lookup_or_create_shader_program(shader_id);
     memcpy(comb->shader_input_mapping, shader_input_mapping, sizeof(shader_input_mapping));
 }
 
-static struct ColorCombiner *gfx_lookup_or_create_color_combiner(uint32_t cc_id) {
+static struct ColorCombiner *gfx_lookup_or_create_color_combiner(uint64_t cc_id) {
     static struct ColorCombiner *prev_combiner;
     if (prev_combiner != NULL && prev_combiner->cc_id == cc_id) {
         return prev_combiner;
@@ -356,6 +375,37 @@ static bool gfx_texture_cache_lookup(int tile, struct TextureHashmapNode **n, co
 
 #ifndef EXTERNAL_DATA
 
+static uint32_t s_loadtile_w = 0, s_loadtile_h = 0;
+static bool s_double_texel0_shade = false;
+static bool s_cycle2_mult_shade = false;
+static bool s_texel_mult_sa_shade = false;
+static bool s_mix_cycle2_shade = false;
+static inline void resolve_tile_dimensions(uint32_t *width, uint32_t *height) {
+    if (s_loadtile_w > 0 && s_loadtile_h > 0) {
+        *width = s_loadtile_w;
+        *height = s_loadtile_h;
+        return;
+    }
+    uint32_t total = (*width) * (*height);
+    if (total == 0) return;
+    uint32_t mw = (rdp.texture_tile.masks > 0) ? (1U << rdp.texture_tile.masks) : 0;
+    uint32_t mh = (rdp.texture_tile.maskt > 0) ? (1U << rdp.texture_tile.maskt) : 0;
+    if (mw > 0 && mh > 0 && mw * mh == total) {
+        *width = mw;
+        *height = mh;
+        return;
+    }
+    uint32_t tw = ((rdp.texture_tile.lrs - rdp.texture_tile.uls) >> 2) + 1;
+    uint32_t th = ((rdp.texture_tile.lrt - rdp.texture_tile.ult) >> 2) + 1;
+    if (tw > 0 && th > 0 && tw * th == total) {
+        *width = tw;
+        *height = th;
+    } else if (total == 8192 && th >= 128) {
+        *width = 64;
+        *height = 128;
+    }
+}
+
 static void import_texture_rgba32(int tile) {
     uint32_t width = rdp.texture_tile.line_size_bytes / 2;
     uint32_t height = (rdp.loaded_texture[tile].size_bytes / 2) / rdp.texture_tile.line_size_bytes;
@@ -377,8 +427,9 @@ static void import_texture_rgba16(int tile) {
         rgba32_buf[4*i + 3] = a ? 255 : 0;
     }
     
-    uint32_t width = rdp.texture_tile.line_size_bytes / 2;
-    uint32_t height = rdp.loaded_texture[tile].size_bytes / rdp.texture_tile.line_size_bytes;
+    uint32_t width = s_loadtile_w ? s_loadtile_w : (rdp.texture_tile.line_size_bytes / 2);
+    uint32_t height = s_loadtile_h ? s_loadtile_h : (rdp.loaded_texture[tile].size_bytes / rdp.texture_tile.line_size_bytes);
+    resolve_tile_dimensions(&width, &height);
     
     gfx_rapi->upload_texture(rgba32_buf, width, height);
 }
@@ -402,6 +453,8 @@ static void import_texture_ia4(int tile) {
     
     uint32_t width = rdp.texture_tile.line_size_bytes * 2;
     uint32_t height = rdp.loaded_texture[tile].size_bytes / rdp.texture_tile.line_size_bytes;
+    resolve_tile_dimensions(&width, &height);
+    resolve_tile_dimensions(&width, &height);
     
     gfx_rapi->upload_texture(rgba32_buf, width, height);
 }
@@ -423,6 +476,14 @@ static void import_texture_ia8(int tile) {
     
     uint32_t width = rdp.texture_tile.line_size_bytes;
     uint32_t height = rdp.loaded_texture[tile].size_bytes / rdp.texture_tile.line_size_bytes;
+    resolve_tile_dimensions(&width, &height);
+    resolve_tile_dimensions(&width, &height);
+    uint32_t tw = ((rdp.texture_tile.lrs - rdp.texture_tile.uls) >> 2) + 1;
+    uint32_t th = ((rdp.texture_tile.lrt - rdp.texture_tile.ult) >> 2) + 1;
+    if (tw > 0 && th > 0 && tw * th == width * height) {
+        width = tw;
+        height = th;
+    }
     
     gfx_rapi->upload_texture(rgba32_buf, width, height);
 }
@@ -508,6 +569,21 @@ static void import_texture_ci4(int tile) {
 
 static void import_texture_ci8(int tile) {
     static uint8_t rgba32_buf[256 * 256 * 4];
+    {
+        static int ci8_cnt = 0;
+        if (ci8_cnt++ < 8) {
+            FILE *fc = fopen("ci8_dbg.txt", "a");
+            if (fc) {
+                const uint8_t *p = rdp.palette;
+                fprintf(fc, "CI8 tile=%d addr=%p pal=%p p0..7=%02X%02X %02X%02X %02X%02X %02X%02X idx0=%u\n",
+                    tile, rdp.loaded_texture[tile].addr, p,
+                    p ? p[0] : 0, p ? p[1] : 0, p ? p[2] : 0, p ? p[3] : 0,
+                    p ? p[4] : 0, p ? p[5] : 0, p ? p[6] : 0, p ? p[7] : 0,
+                    rdp.loaded_texture[tile].addr ? rdp.loaded_texture[tile].addr[0] : 0);
+                fclose(fc);
+            }
+        }
+    }
     
     for (uint32_t i = 0; i < rdp.loaded_texture[tile].size_bytes; i++) {
         uint8_t idx = rdp.loaded_texture[tile].addr[i];
@@ -631,7 +707,13 @@ static void import_texture(int tile) {
         return;
     }
 
-    if (gfx_texture_cache_lookup(tile, &rendering_state.textures[tile], rdp.loaded_texture[tile].addr, fmt, siz)) {
+    uint64_t tex_sig = 0;
+    if (rdp.loaded_texture[tile].addr != NULL && rdp.loaded_texture[tile].size_bytes >= 8) {
+        memcpy(&tex_sig, rdp.loaded_texture[tile].addr, sizeof(tex_sig));
+    }
+    uintptr_t tile_dim_sig = ((uintptr_t)rdp.texture_tile.lrs << 16) ^ (uintptr_t)rdp.texture_tile.lrt ^ ((uintptr_t)rdp.texture_tile.line_size_bytes << 8) ^ ((uintptr_t)rdp.texture_tile.masks << 4) ^ (uintptr_t)rdp.texture_tile.maskt;
+    const uint8_t *cache_addr = (const uint8_t *)((uintptr_t)rdp.loaded_texture[tile].addr ^ (uintptr_t)tex_sig ^ tile_dim_sig ^ ((fmt == G_IM_FMT_CI) ? (uintptr_t)rdp.palette : 0));
+    if (gfx_texture_cache_lookup(tile, &rendering_state.textures[tile], cache_addr, fmt, siz)) {
         return;
     }
 
@@ -727,32 +809,45 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
     if (addr == NULL) return;
     float matrix[4][4];
 #if 1
-    // Original code when fixed point matrices were used
-    for (int i = 0; i < 4; i++) {
-        for (int j = 0; j < 2; j++) {
-            int32_t int_part = addr[i * 2 + j];
-            uint32_t frac_part = addr[8 + i * 2 + j];
-            matrix[i][j * 2] = (int32_t)((int_part & 0xffff0000) | (frac_part >> 16)) / 65536.0f;
-            matrix[i][j * 2 + 1] = (int32_t)((int_part << 16) | (frac_part & 0xffff)) / 65536.0f;
-        }
-    }
+    const int16_t *sa=(const int16_t*)addr; const uint16_t *ua=(const uint16_t*)addr; for(int i=0;i<4;i++) for(int j=0;j<4;j++) matrix[i][j]=((int32_t)sa[i*4+j]*65536+(int32_t)ua[16+i*4+j])/65536.0f;
 #else
     memcpy(matrix, addr, sizeof(matrix));
 #endif
     
-    if (parameters & G_MTX_PROJECTION) {
-        if (parameters & G_MTX_LOAD) {
-            memcpy(rsp.P_matrix, matrix, sizeof(matrix));
-        } else {
-            gfx_matrix_mul(rsp.P_matrix, matrix, rsp.P_matrix);
+    if (rsp.modelview_matrix_stack_size == 0) {
+        rsp.modelview_matrix_stack_size = 1;
+        memset(rsp.modelview_matrix_stack[0], 0, sizeof(matrix));
+        rsp.modelview_matrix_stack[0][0][0] = 1.0f;
+        rsp.modelview_matrix_stack[0][1][1] = 1.0f;
+        rsp.modelview_matrix_stack[0][2][2] = 1.0f;
+        rsp.modelview_matrix_stack[0][3][3] = 1.0f;
+    }
+    bool is_vp = (parameters & 0x04) != 0;
+    bool is_load = (parameters & 0x02) == 0;
+    bool is_push = (parameters & 0x01) == 0;
+    if (is_vp) { // F3DEX3 G_MTX_VIEWPROJECTION
+        if (rsp.proj_matrix_stack_size == 0) {
+            rsp.proj_matrix_stack_size = 1;
+            memset(rsp.proj_matrix_stack[0], 0, sizeof(matrix));
+            rsp.proj_matrix_stack[0][0][0] = rsp.proj_matrix_stack[0][1][1] = rsp.proj_matrix_stack[0][2][2] = rsp.proj_matrix_stack[0][3][3] = 1.0f;
         }
-    } else { // G_MTX_MODELVIEW
+        if (is_push && rsp.proj_matrix_stack_size < 11) {
+            ++rsp.proj_matrix_stack_size;
+            memcpy(rsp.proj_matrix_stack[rsp.proj_matrix_stack_size - 1], rsp.proj_matrix_stack[rsp.proj_matrix_stack_size - 2], sizeof(matrix));
+        }
+        if (is_load) {
+            memcpy(rsp.proj_matrix_stack[rsp.proj_matrix_stack_size - 1], matrix, sizeof(matrix));
+        } else {
+            gfx_matrix_mul(rsp.proj_matrix_stack[rsp.proj_matrix_stack_size - 1], matrix, rsp.proj_matrix_stack[rsp.proj_matrix_stack_size - 1]);
+        }
+        memcpy(rsp.P_matrix, rsp.proj_matrix_stack[rsp.proj_matrix_stack_size - 1], sizeof(matrix));
+    } else { // F3DEX3 G_MTX_MODEL
         if (rsp.modelview_matrix_stack_size == 0) rsp.modelview_matrix_stack_size = 1;
-        if ((parameters & G_MTX_PUSH) && rsp.modelview_matrix_stack_size < 11) {
+        if (is_push && rsp.modelview_matrix_stack_size < 11) {
             ++rsp.modelview_matrix_stack_size;
             memcpy(rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1], rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 2], sizeof(matrix));
         }
-        if (parameters & G_MTX_LOAD) {
+        if (is_load) {
             memcpy(rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1], matrix, sizeof(matrix));
         } else {
             gfx_matrix_mul(rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1], matrix, rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1]);
@@ -760,15 +855,32 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t *addr) {
         rsp.lights_changed = 1;
     }
     gfx_matrix_mul(rsp.MP_matrix, rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1], rsp.P_matrix);
+    static int mcnt = 0; mcnt++; if (mcnt > 400 && mcnt <= 412) { if (1) {
+            FILE *fm = fopen("mtx_dbg.txt", "a");
+            if (fm) {
+                fprintf(fm, "MTX p=0x%02X r0=(%.3f,%.3f,%.3f,%.3f) r3=(%.3f,%.3f,%.3f,%.3f)\n",
+                    parameters, matrix[0][0], matrix[0][1], matrix[0][2], matrix[0][3],
+                    matrix[3][0], matrix[3][1], matrix[3][2], matrix[3][3]);
+                fclose(fm);
+            }
+        }
+    }
 }
 
-static void gfx_sp_pop_matrix(uint32_t count) {
+static void gfx_sp_pop_matrix_stack(uint8_t mtx_type, uint32_t count) {
     while (count--) {
-        if (rsp.modelview_matrix_stack_size > 0) {
-            --rsp.modelview_matrix_stack_size;
-            if (rsp.modelview_matrix_stack_size > 0) {
-                gfx_matrix_mul(rsp.MP_matrix, rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1], rsp.P_matrix);
+        if (mtx_type & 0x04) {
+            if (rsp.proj_matrix_stack_size > 1) {
+                --rsp.proj_matrix_stack_size;
+                memcpy(rsp.P_matrix, rsp.proj_matrix_stack[rsp.proj_matrix_stack_size - 1], sizeof(rsp.P_matrix));
             }
+        } else {
+            if (rsp.modelview_matrix_stack_size > 1) {
+                --rsp.modelview_matrix_stack_size;
+            }
+        }
+        if (rsp.modelview_matrix_stack_size > 0) {
+            gfx_matrix_mul(rsp.MP_matrix, rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1], rsp.P_matrix);
         }
     }
 }
@@ -779,9 +891,19 @@ static float gfx_adjust_x_for_aspect_ratio(float x) {
 
 static int g_dbg_frame = 0, g_dbg_vtx = 0, g_dbg_tri = 0;
 static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *vertices) {
-    if (g_dbg_frame == 15 && g_dbg_vtx < 5) {
+    if (g_dbg_frame == 30 && g_dbg_vtx < 5) {
         g_dbg_vtx++;
         FILE *f = fopen("gfx_dbg.txt", "a");
+        if (f) {
+            fprintf(f, "VTX n=%zu idx=%zu ob=(%d,%d,%d) P00=%f P23=%f P32=%f MP00=%f MP30=%f MP32=%f MP33=%f\n",
+                n_vertices, dest_index, vertices[0].v.ob[0], vertices[0].v.ob[1], vertices[0].v.ob[2],
+                rsp.P_matrix[0][0], rsp.P_matrix[2][3], rsp.P_matrix[3][2],
+                rsp.MP_matrix[0][0], rsp.MP_matrix[3][0], rsp.MP_matrix[3][2], rsp.MP_matrix[3][3]);
+            fclose(f);
+        }
+    }
+    if (0) {
+        FILE *f = NULL;
         if (f) {
             fprintf(f, "VTX n=%zu idx=%zu ob=(%d,%d,%d) MP[0][0]=%f MP[3][0]=%f MP[3][2]=%f MP[3][3]=%f\n",
                 n_vertices, dest_index, vertices[0].v.ob[0], vertices[0].v.ob[1], vertices[0].v.ob[2],
@@ -800,7 +922,7 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
         float w = v->ob[0] * rsp.MP_matrix[0][3] + v->ob[1] * rsp.MP_matrix[1][3] + v->ob[2] * rsp.MP_matrix[2][3] + rsp.MP_matrix[3][3];
         
         x = gfx_adjust_x_for_aspect_ratio(x);
-        
+                
         short U = v->tc[0] * rsp.texture_scaling_factor.s >> 16;
         short V = v->tc[1] * rsp.texture_scaling_factor.t >> 16;
         
@@ -821,27 +943,86 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
                 rsp.lights_changed = false;
             }
             
-            int r = rsp.current_lights[rsp.current_num_lights - 1].col[0];
-            int g = rsp.current_lights[rsp.current_num_lights - 1].col[1];
-            int b = rsp.current_lights[rsp.current_num_lights - 1].col[2];
+            if (rsp.ao_ambient == 0 && rsp.ao_directional == 0 && rsp.ao_point == 0) { rsp.ao_ambient = 0xFFFF; rsp.ao_directional = 0xFFFF; }
+    float ao_amb = 1.0f, ao_dir = 1.0f, ao_pt = 1.0f;
+            if (rsp.geometry_mode & G_AMBOCCLUSION) {
+                float one_minus_ao = 1.0f - (v->cn[3] / 255.0f);
+                ao_amb = 1.0f - (rsp.ao_ambient / 65535.0f) * one_minus_ao;
+                ao_dir = 1.0f - (rsp.ao_directional / 65535.0f) * one_minus_ao;
+                ao_pt  = 1.0f - (rsp.ao_point / 65535.0f) * one_minus_ao;
+            }
+            int r = rsp.current_lights[rsp.current_num_lights - 1].col[0] * ao_amb;
+            int g = rsp.current_lights[rsp.current_num_lights - 1].col[1] * ao_amb;
+            int b = rsp.current_lights[rsp.current_num_lights - 1].col[2] * ao_amb;
             
-            for (int i = 0; i < rsp.current_num_lights - 1; i++) {
-                float intensity = 0;
-                intensity += vn->n[0] * rsp.current_lights_coeffs[i][0];
-                intensity += vn->n[1] * rsp.current_lights_coeffs[i][1];
-                intensity += vn->n[2] * rsp.current_lights_coeffs[i][2];
-                intensity /= 127.0f;
-                if (intensity > 0.0f) {
-                    r += intensity * rsp.current_lights[i].col[0];
-                    g += intensity * rsp.current_lights[i].col[1];
-                    b += intensity * rsp.current_lights[i].col[2];
+            int8_t nx = vn->n[0], ny = vn->n[1], nz = vn->n[2];
+            if (rsp.geometry_mode & G_PACKED_NORMALS) {
+                float ox = ((int8_t)(v->flag >> 8)) / 127.0f;
+                float oy = ((int8_t)(v->flag & 0xFF)) / 127.0f;
+                float oz = 1.0f - fabsf(ox) - fabsf(oy);
+                if (oz < 0.0f) {
+                    float tx = ox;
+                    ox = (1.0f - fabsf(oy)) * (tx >= 0.0f ? 1.0f : -1.0f);
+                    oy = (1.0f - fabsf(tx)) * (oy >= 0.0f ? 1.0f : -1.0f);
+                }
+                float len = sqrtf(ox * ox + oy * oy + oz * oz);
+                if (len > 0.0001f) {
+                    nx = (int8_t)((ox / len) * 127.0f);
+                    ny = (int8_t)((oy / len) * 127.0f);
+                    nz = (int8_t)((oz / len) * 127.0f);
                 }
             }
+            float (*mv)[4] = rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1];
+            float (*vw)[4] = rsp.modelview_matrix_stack[0];
+            float vx = v->ob[0]*mv[0][0] + v->ob[1]*mv[1][0] + v->ob[2]*mv[2][0] + mv[3][0];
+            float vy = v->ob[0]*mv[0][1] + v->ob[1]*mv[1][1] + v->ob[2]*mv[2][1] + mv[3][1];
+            float vz = v->ob[0]*mv[0][2] + v->ob[1]*mv[1][2] + v->ob[2]*mv[2][2] + mv[3][2];
+            for (int i = 0; i < rsp.current_num_lights - 1; i++) {
+                const Light_t *lt = &rsp.current_lights[i];
+                if (rsp.point_lights_enabled && lt->type > 0) {
+                    const PointLight_t *pl = (const PointLight_t *)lt;
+                    float dx = (pl->pos[0]*vw[0][0] + pl->pos[1]*vw[1][0] + pl->pos[2]*vw[2][0] + vw[3][0]) - vx;
+                    float dy = (pl->pos[0]*vw[0][1] + pl->pos[1]*vw[1][1] + pl->pos[2]*vw[2][1] + vw[3][1]) - vy;
+                    float dz = (pl->pos[0]*vw[0][2] + pl->pos[1]*vw[1][2] + pl->pos[2]*vw[2][2] + vw[3][2]) - vz;
+                    float dist = sqrtf(dx*dx + dy*dy + dz*dz);
+                    if (dist > 0.001f) {
+                        float mx = dx*mv[0][0] + dy*mv[0][1] + dz*mv[0][2];
+                        float my = dx*mv[1][0] + dy*mv[1][1] + dz*mv[1][2];
+                        float mz = dx*mv[2][0] + dy*mv[2][1] + dz*mv[2][2];
+                        float mlen = sqrtf(mx*mx + my*my + mz*mz);
+                        float ndotl = (mlen > 0.001f) ? ((nx*mx + ny*my + nz*mz) / (127.0f * mlen)) : 0.0f;
+                        if (ndotl > 0.0f) {
+                            float kq_f = (pl->kq == 0) ? 0.0f : ((((pl->kq & 0x1F) + 32) * 256.0f) * (float)(1 << (pl->kq >> 5))) / 16777216.0f;
+                            float den = (pl->kc / 256.0f) + (pl->kl / 65536.0f) * dist + kq_f * dist * dist;
+                            float att = (den > 0.0f) ? (1.0f / den) : 1.0f; if (att > 1.0f) att = 1.0f;
+                            r += ndotl * att * ao_pt * pl->col[0];
+                            g += ndotl * att * ao_pt * pl->col[1];
+                            b += ndotl * att * ao_pt * pl->col[2];
+                        }
+                    }
+                } else {
+                    float intensity = (nx * rsp.current_lights_coeffs[i][0] + ny * rsp.current_lights_coeffs[i][1] + nz * rsp.current_lights_coeffs[i][2]) / 127.0f;
+                    if (intensity > 0.0f) {
+                        r += intensity * ao_dir * lt->col[0];
+                        g += intensity * ao_dir * lt->col[1];
+                        b += intensity * ao_dir * lt->col[2];
+                    }
+                }
+            }
+
             
             if (r == 0 && g == 0 && b == 0) { r = 255; g = 255; b = 255; }
-            d->color.r = r > 255 ? 255 : r;
-            d->color.g = g > 255 ? 255 : g;
-            d->color.b = b > 255 ? 255 : b;
+            if (r > 255) r = 255;
+            if (g > 255) g = 255;
+            if (b > 255) b = 255;
+            if (rsp.geometry_mode & G_PACKED_NORMALS) {
+                r = (r * v->cn[0]) / 255;
+                g = (g * v->cn[1]) / 255;
+                b = (b * v->cn[2]) / 255;
+            }
+            d->color.r = r;
+            d->color.g = g;
+            d->color.b = b;
             }
             
             if (rsp.geometry_mode & G_TEXTURE_GEN) {
@@ -857,11 +1038,13 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
                 V = (int32_t)((doty / 127.0f + 1.0f) / 4.0f * rsp.texture_scaling_factor.t);
             }
         } else {
-            d->color.r = v->cn[0];
-            d->color.g = v->cn[1];
-            d->color.b = v->cn[2];
+            float ao = (rsp.geometry_mode & G_AMBOCCLUSION) ? (v->cn[3] / 255.0f) : 1.0f;
+            d->color.r = (uint8_t)(v->cn[0] * ao);
+            d->color.g = (uint8_t)(v->cn[1] * ao);
+            d->color.b = (uint8_t)(v->cn[2] * ao);
         }
         
+        d->color.a = v->cn[3];
         d->u = U;
         d->v = V;
         
@@ -879,7 +1062,7 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
         d->z = z;
         d->w = w;
         
-        if (rsp.geometry_mode & G_FOG) {
+        if (0 && (rsp.geometry_mode & G_FOG)) {
             if (fabsf(w) < 0.001f) {
                 // To avoid division by zero
                 w = 0.001f;
@@ -893,15 +1076,16 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
             float fog_z = z * winv * rsp.fog_mul + rsp.fog_offset;
             if (fog_z < 0) fog_z = 0;
             if (fog_z > 255) fog_z = 255;
-            d->color.a = fog_z; // Use alpha variable to store fog factor
+            d->fog = (uint8_t)fog_z;
         } else {
-            d->color.a = v->cn[3];
+            d->fog = 0;
         }
+        d->color.a = v->cn[3];
     }
 }
 
 static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
-    if (g_dbg_frame == 15 && g_dbg_tri < 5) {
+    if (g_dbg_frame == 30 && g_dbg_tri < 5) {
         g_dbg_tri++;
         struct LoadedVertex *v1 = &rsp.loaded_vertices[vtx1_idx];
         FILE *f = fopen("gfx_dbg.txt", "a");
@@ -923,8 +1107,44 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
         // The whole triangle lies outside the visible area
         return;
     }
+    struct LoadedVertex clip_verts[4];
+    int n_out_tris = 1;
+    if (v1->w < 1.0f || v2->w < 1.0f || v3->w < 1.0f) {
+        const float NEAR_W = 1.0f;
+        const struct LoadedVertex *in_v[3] = { v1, v2, v3 };
+        int n_poly = 0;
+        for (int idx = 0; idx < 3; idx++) {
+            const struct LoadedVertex *curr = in_v[idx];
+            const struct LoadedVertex *prev = in_v[(idx + 2) % 3];
+            bool curr_in = curr->w >= NEAR_W;
+            bool prev_in = prev->w >= NEAR_W;
+            if (curr_in != prev_in) {
+                float t = (NEAR_W - prev->w) / (curr->w - prev->w);
+                struct LoadedVertex *cv = &clip_verts[n_poly++];
+                cv->x = prev->x + t * (curr->x - prev->x);
+                cv->y = prev->y + t * (curr->y - prev->y);
+                cv->z = prev->z + t * (curr->z - prev->z);
+                cv->w = NEAR_W;
+                cv->u = prev->u + t * (curr->u - prev->u);
+                cv->v = prev->v + t * (curr->v - prev->v);
+                cv->color.r = (uint8_t)(prev->color.r + t * ((int)curr->color.r - (int)prev->color.r));
+                cv->color.g = (uint8_t)(prev->color.g + t * ((int)curr->color.g - (int)prev->color.g));
+                cv->color.b = (uint8_t)(prev->color.b + t * ((int)curr->color.b - (int)prev->color.b));
+                cv->color.a = (uint8_t)(prev->color.a + t * ((int)curr->color.a - (int)prev->color.a));
+                cv->clip_rej = 0;
+            }
+            if (curr_in) {
+                clip_verts[n_poly++] = *curr;
+            }
+        }
+        if (n_poly < 3) return;
+        v1 = &clip_verts[0];
+        v2 = &clip_verts[1];
+        v3 = &clip_verts[2];
+        if (n_poly == 4) n_out_tris = 2;
+    }
     
-    if ((rsp.geometry_mode & G_CULL_BOTH) != 0) {
+    if (0 && (rsp.geometry_mode & G_CULL_BOTH) != 0) {
         float dx1 = v1->x / (v1->w) - v2->x / (v2->w);
         float dy1 = v1->y / (v1->w) - v2->y / (v2->w);
         float dx2 = v3->x / (v3->w) - v2->x / (v2->w);
@@ -957,14 +1177,14 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
         rendering_state.depth_test = depth_test;
     }
     
-    bool z_upd = (rdp.other_mode_l & Z_UPD) == Z_UPD;
+    bool z_upd = depth_test && ((rdp.other_mode_l & Z_UPD) == Z_UPD);
     if (z_upd != rendering_state.depth_mask) {
         gfx_flush();
         gfx_rapi->set_depth_mask(z_upd);
         rendering_state.depth_mask = z_upd;
     }
     
-    bool zmode_decal = (rdp.other_mode_l & ZMODE_DEC) == ZMODE_DEC;
+    bool zmode_decal = ((rdp.other_mode_l & ZMODE_DEC) == ZMODE_DEC) || ((rdp.other_mode_l & ZMODE_XLU) == ZMODE_XLU);
     if (zmode_decal != rendering_state.decal_mode) {
         gfx_flush();
         gfx_rapi->set_zmode_decal(zmode_decal);
@@ -985,9 +1205,9 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
         rdp.viewport_or_scissor_changed = false;
     }
     
-    uint32_t cc_id = rdp.combine_mode;
+    uint64_t cc_id = rdp.combine_mode | (s_double_texel0_shade ? (1ULL << 36) : 0ULL) | (s_mix_cycle2_shade ? (1ULL << 38) : 0ULL);
     
-    bool use_alpha = (rdp.other_mode_l & (G_BL_A_MEM << 18)) == 0;
+    bool use_alpha = ((rdp.other_mode_l & FORCE_BL) != 0) || ((rdp.other_mode_l & ZMODE_XLU) == ZMODE_XLU) || ((rdp.other_mode_l & ALPHA_CVG_SEL) == 0 && (rdp.other_mode_l & ZMODE_DEC) != 0);
     bool use_fog = (rdp.other_mode_l >> 30) == G_BL_CLR_FOG;
     bool texture_edge = (rdp.other_mode_l & CVG_X_ALPHA) == CVG_X_ALPHA;
     bool use_noise = (rdp.other_mode_l & G_AC_DITHER) == G_AC_DITHER;
@@ -996,13 +1216,13 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
         use_alpha = true;
     }
     
-    if (use_alpha) cc_id |= SHADER_OPT_ALPHA;
-    if (use_fog) cc_id |= SHADER_OPT_FOG;
-    if (texture_edge) cc_id |= SHADER_OPT_TEXTURE_EDGE;
-    if (use_noise) cc_id |= SHADER_OPT_NOISE;
+    if (use_alpha) cc_id |= ((uint64_t)(SHADER_OPT_ALPHA >> 24)) << 32;
+    if (use_fog) cc_id |= ((uint64_t)(SHADER_OPT_FOG >> 24)) << 32;
+    if (texture_edge) cc_id |= ((uint64_t)(SHADER_OPT_TEXTURE_EDGE >> 24)) << 32;
+    if (use_noise) cc_id |= ((uint64_t)(SHADER_OPT_NOISE >> 24)) << 32;
     
     if (!use_alpha) {
-        cc_id &= ~0xfff000;
+        cc_id &= ~0xffff0000ULL;
     }
     
     struct ColorCombiner *comb = gfx_lookup_or_create_color_combiner(cc_id);
@@ -1024,6 +1244,15 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
     
     for (int i = 0; i < 2; i++) {
         if (used_textures[i]) {
+            if (i == 1 && rdp.loaded_texture[1].addr == NULL) {
+                static const uint8_t white_px[4] = {255, 255, 255, 255};
+                if (rendering_state.textures[1] == NULL) {
+                    gfx_flush();
+                    gfx_rapi->select_texture(1, gfx_rapi->new_texture());
+                    gfx_rapi->upload_texture(white_px, 1, 1);
+                }
+                continue;
+            }
             if (rdp.textures_changed[i]) {
                 gfx_flush();
                 import_texture(i);
@@ -1041,9 +1270,39 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
     }
     
     bool use_texture = used_textures[0] || used_textures[1];
+    {
+        static uint32_t seen[64];
+        static int n_seen = 0;
+        bool found = false;
+        for (int s = 0; s < n_seen; s++) if (seen[s] == cc_id) found = true;
+        if (!found && n_seen < 64) {
+            seen[n_seen++] = cc_id;
+            FILE *fc = fopen("cg_dbg.txt", "a");
+            if (fc) {
+                fprintf(fc, "SH cc=0x%08X tex=(%d,%d) fmt=%u siz=%u prim=(%u,%u,%u) env=(%u,%u,%u) col=(%u,%u,%u)\n",
+                    cc_id, used_textures[0], used_textures[1], rdp.texture_tile.fmt, rdp.texture_tile.siz,
+                    rdp.prim_color.r, rdp.prim_color.g, rdp.prim_color.b,
+                    rdp.env_color.r, rdp.env_color.g, rdp.env_color.b,
+                    v1->color.r, v1->color.g, v1->color.b);
+                fclose(fc);
+            }
+        }
+    }
     uint32_t tex_width = (rdp.texture_tile.lrs - rdp.texture_tile.uls + 4) / 4;
     uint32_t tex_height = (rdp.texture_tile.lrt - rdp.texture_tile.ult + 4) / 4;
-    if (g_dbg_frame == 15 && g_dbg_tri <= 5) {
+    if (used_textures[0] && rdp.loaded_texture[0].size_bytes > 0 && rdp.texture_tile.line_size_bytes > 0) {
+        uint32_t real_w = rdp.texture_tile.line_size_bytes;
+        if (rdp.texture_tile.siz == G_IM_SIZ_16b) real_w /= 2;
+        else if (rdp.texture_tile.siz == G_IM_SIZ_4b) real_w *= 2;
+        else if (rdp.texture_tile.siz == G_IM_SIZ_32b) real_w /= 4;
+        uint32_t real_h = rdp.loaded_texture[0].size_bytes / rdp.texture_tile.line_size_bytes;
+        if (real_w > 0 && real_h > 0) {
+            resolve_tile_dimensions(&real_w, &real_h);
+            tex_width = real_w;
+            tex_height = real_h;
+        }
+    }
+    if (g_dbg_frame == 30 && g_dbg_tri <= 5) {
         FILE *f2 = fopen("gfx_dbg.txt", "a");
         if (f2) {
             fprintf(f2, "STATE cc=0x%08X use_tex=(%d,%d) fmt=%u siz=%u addr=%p w=%u h=%u\n",
@@ -1054,11 +1313,24 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
     }
     
     bool z_is_from_0_to_1 = gfx_rapi->z_is_from_0_to_1();
+    for (int tri_pass = 0; tri_pass < n_out_tris; tri_pass++) {
+        if (tri_pass == 1) {
+            v_arr[0] = &clip_verts[0];
+            v_arr[1] = &clip_verts[2];
+            v_arr[2] = &clip_verts[3];
+        } else {
+            v_arr[0] = v1;
+            v_arr[1] = v2;
+            v_arr[2] = v3;
+        }
     
     for (int i = 0; i < 3; i++) {
         float z = v_arr[i]->z, w = v_arr[i]->w;
         if (z_is_from_0_to_1) {
             z = (z + w) / 2.0f;
+        }
+        if ((rdp.other_mode_l & G_ZS_PRIM) == G_ZS_PRIM) {
+            z = w * 0.9999f;
         }
         buf_vbo[buf_vbo_len++] = v_arr[i]->x;
         buf_vbo[buf_vbo_len++] = v_arr[i]->y;
@@ -1081,7 +1353,7 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
             buf_vbo[buf_vbo_len++] = rdp.fog_color.r / 255.0f;
             buf_vbo[buf_vbo_len++] = rdp.fog_color.g / 255.0f;
             buf_vbo[buf_vbo_len++] = rdp.fog_color.b / 255.0f;
-            buf_vbo[buf_vbo_len++] = v_arr[i]->color.a / 255.0f; // fog factor (not alpha)
+            buf_vbo[buf_vbo_len++] = v_arr[i]->fog / 255.0f; // fog factor (not alpha)
         }
         
         for (int j = 0; j < num_inputs; j++) {
@@ -1090,13 +1362,36 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
             for (int k = 0; k < 1 + (use_alpha ? 1 : 0); k++) {
                 switch (comb->shader_input_mapping[k][j]) {
                     case CC_PRIM:
-                        color = &rdp.prim_color;
+                        if (s_cycle2_mult_shade && !s_mix_cycle2_shade) {
+                            tmp.r = (uint8_t)((rdp.prim_color.r * v_arr[i]->color.r) / 255);
+                            tmp.g = (uint8_t)((rdp.prim_color.g * v_arr[i]->color.g) / 255);
+                            tmp.b = (uint8_t)((rdp.prim_color.b * v_arr[i]->color.b) / 255);
+                            tmp.a = rdp.prim_color.a;
+                            color = &tmp;
+                        } else {
+                            color = &rdp.prim_color;
+                        }
                         break;
                     case CC_SHADE:
                         color = &v_arr[i]->color;
                         break;
                     case CC_ENV:
                         color = &rdp.env_color;
+                        break;
+                    case CC_1:
+                        tmp.r = tmp.g = tmp.b = tmp.a = 255;
+                        color = &tmp;
+                        break;
+                    case CC_SHADE_ALPHA:
+                        if (s_texel_mult_sa_shade) {
+                            tmp.r = (uint8_t)((v_arr[i]->color.a * v_arr[i]->color.r) / 255);
+                            tmp.g = (uint8_t)((v_arr[i]->color.a * v_arr[i]->color.g) / 255);
+                            tmp.b = (uint8_t)((v_arr[i]->color.a * v_arr[i]->color.b) / 255);
+                            tmp.a = v_arr[i]->color.a;
+                        } else {
+                            tmp.r = tmp.g = tmp.b = tmp.a = v_arr[i]->color.a;
+                        }
+                        color = &tmp;
                         break;
                     case CC_LOD:
                     {
@@ -1135,6 +1430,7 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx) {
     if (++buf_vbo_num_tris == MAX_BUFFERED) {
         gfx_flush();
     }
+    }
 }
 
 static void gfx_sp_geometry_mode(uint32_t clear, uint32_t set) {
@@ -1146,6 +1442,9 @@ static void gfx_calc_and_set_viewport(const Vp_t *viewport) {
     // 2 bits fraction
     float width = 2.0f * viewport->vscale[0] / 4.0f;
     float height = 2.0f * viewport->vscale[1] / 4.0f;
+    rdp.viewport_flip_y = (height < 0);
+    if (width < 0) width = -width;
+    if (height < 0) height = -height;
     float x = (viewport->vtrans[0] / 4.0f) - width / 2.0f;
     float y = SCREEN_HEIGHT - ((viewport->vtrans[1] / 4.0f) + height / 2.0f);
     
@@ -1162,57 +1461,61 @@ static void gfx_calc_and_set_viewport(const Vp_t *viewport) {
     rdp.viewport_or_scissor_changed = true;
 }
 
-static void gfx_sp_movemem(uint8_t index, uint8_t offset, const void* data) {
-    switch (index) {
-        case G_MV_VIEWPORT:
-            gfx_calc_and_set_viewport((const Vp_t *) data);
-            break;
-#if 0
-        case G_MV_LOOKATY:
-        case G_MV_LOOKATX:
-            memcpy(rsp.current_lookat + (index - G_MV_LOOKATY) / 2, data, sizeof(Light_t));
-            //rsp.lights_changed = 1;
-            break;
-#endif
-#ifdef F3DEX_GBI_2
-        case G_MV_LIGHT: {
-            int lightidx = offset / 24 - 2;
-            if (lightidx >= 0 && lightidx <= MAX_LIGHTS) { // skip lookat
-                // NOTE: reads out of bounds if it is an ambient light
-                memcpy(rsp.current_lights + lightidx, data, sizeof(Light_t));
-            }
-            break;
+static void gfx_sp_movemem(uint8_t index, uint16_t size, uint8_t offset, const void* data) {
+    if (index == G_MV_VIEWPORT) { gfx_calc_and_set_viewport((const Vp_t *)data); return; }
+    if (index == G_MV_LIGHT && data != NULL) {
+        const uint8_t *src = (const uint8_t *)data; uint32_t rem = size, off = offset;
+        if (off == 0x00 && rem >= 0x10) {
+            const int16_t *cp = (const int16_t *)src;
+            rsp.cam_pos[0] = cp[0]; rsp.cam_pos[1] = cp[1]; rsp.cam_pos[2] = cp[2];
+            memcpy(&rsp.lookat[0], src + 8, 4); memcpy(&rsp.lookat[1], src + 12, 4);
+            src += 0x10; off += 0x10; rem -= 0x10;
         }
-#else
-        case G_MV_L0:
-        case G_MV_L1:
-        case G_MV_L2:
-            // NOTE: reads out of bounds if it is an ambient light
-            memcpy(rsp.current_lights + (index - G_MV_L0) / 2, data, sizeof(Light_t));
-            break;
-#endif
-    }
-}
-
-static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
-    switch (index) {
-        case G_MW_NUMLIGHT:
-#ifdef F3DEX_GBI_2
-            rsp.current_num_lights = data / 24 + 1; // add ambient light
-#else
-            // Ambient light is included
-            // The 31th bit is a flag that lights should be recalculated
-            rsp.current_num_lights = (data - 0x80000000U) / 32;
-#endif
+        if (off >= 0x10 && rem > 0) {
+            int idx = (off - 0x10) / 0x10, cnt = (rem + 15) / 0x10;
+            for (int k = 0; k < cnt && (idx + k) <= MAX_LIGHTS; k++)
+                memcpy(rsp.current_lights + idx + k, src + k * 0x10, rem >= (uint32_t)((k + 1) * 0x10) ? 0x10 : (rem - k * 0x10));
             rsp.lights_changed = 1;
-            break;
-        case G_MW_FOG:
-            rsp.fog_mul = (int16_t)(data >> 16);
-            rsp.fog_offset = (int16_t)data;
-            break;
+        }
     }
 }
-
+static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
+    if (index == G_MW_FX) {
+        bool hw = (offset & G_MW_HALFWORD_FLAG) != 0;
+        uint16_t off = offset & ~G_MW_HALFWORD_FLAG;
+        if (hw) {
+            uint16_t val = (uint16_t)(data & 0xFFFF);
+            if (off == G_MWO_AO_AMBIENT) rsp.ao_ambient = val;
+            else if (off == G_MWO_AO_DIRECTIONAL) rsp.ao_directional = val;
+            else if (off == G_MWO_AO_POINT) rsp.ao_point = val;
+            else if (off == G_MWO_ATTR_OFFSET_S) rsp.attr_offset_s = (int16_t)val;
+            else if (off == G_MWO_ATTR_OFFSET_T) rsp.attr_offset_t = (int16_t)val;
+            else if (off == G_MWO_FRESNEL_SCALE) rsp.fresnel_scale = (int16_t)val;
+            else if (off == G_MWO_FRESNEL_OFFSET) rsp.fresnel_offset = (int16_t)val;
+        } else {
+            if (off == G_MWO_AO_AMBIENT) { rsp.ao_ambient = (uint16_t)(data >> 16); rsp.ao_directional = (uint16_t)(data & 0xFFFF); }
+            else if (off == G_MWO_AO_DIRECTIONAL) { rsp.ao_directional = (uint16_t)(data >> 16); rsp.ao_point = (uint16_t)(data & 0xFFFF); }
+            else if (off == G_MWO_AO_POINT) { rsp.ao_point = (uint16_t)(data >> 16); }
+            else if (off == G_MWO_FRESNEL_SCALE) { rsp.fresnel_scale = (int16_t)(data >> 16); rsp.fresnel_offset = (int16_t)(data & 0xFFFF); }
+            else if (off == G_MWO_ATTR_OFFSET_S) { rsp.attr_offset_s = (int16_t)(data >> 16); rsp.attr_offset_t = (int16_t)(data & 0xFFFF); }
+        }
+        return;
+    }
+    if (index == G_MW_NUMLIGHT) {
+        rsp.point_lights_enabled = (data & 0x8000) != 0;
+        uint32_t n = (data / 0x10) & 0x0F; if (n > MAX_LIGHTS) n = MAX_LIGHTS;
+        rsp.current_num_lights = n + 1; rsp.lights_changed = 1;
+    } else if (index == G_MW_LIGHTCOL) {
+        int idx = (offset >= 0x10) ? ((offset - 0x10) / 0x10) : 0;
+        if (idx >= 0 && idx <= MAX_LIGHTS) {
+            uint8_t r = (data >> 24) & 0xFF, gr = (data >> 16) & 0xFF, b = (data >> 8) & 0xFF;
+            rsp.current_lights[idx].col[0] = rsp.current_lights[idx].colc[0] = r;
+            rsp.current_lights[idx].col[1] = rsp.current_lights[idx].colc[1] = gr;
+            rsp.current_lights[idx].col[2] = rsp.current_lights[idx].colc[2] = b;
+            rsp.lights_changed = 1;
+        }
+    } else if (index == G_MW_FOG) { rsp.fog_mul = (int16_t)(data >> 16); rsp.fog_offset = (int16_t)data; }
+}
 static void gfx_sp_texture(uint16_t sc, uint16_t tc, uint8_t level, uint8_t tile, uint8_t on) {
     rsp.texture_scaling_factor.s = sc;
     rsp.texture_scaling_factor.t = tc;
@@ -1232,9 +1535,14 @@ static void gfx_dp_set_scissor(uint32_t mode, uint32_t ulx, uint32_t uly, uint32
     rdp.viewport_or_scissor_changed = true;
 }
 
+static uint32_t s_tex_img_width = 0;
 static void gfx_dp_set_texture_image(uint32_t format, uint32_t size, uint32_t width, const void* addr) {
+    (void)format;
     rdp.texture_to_load.addr = addr;
     rdp.texture_to_load.siz = size;
+    s_tex_img_width = width + 1;
+    s_loadtile_w = 0;
+    s_loadtile_h = 0;
 }
 
 static void gfx_dp_set_tile(uint8_t fmt, uint32_t siz, uint32_t line, uint32_t tmem, uint8_t tile, uint32_t palette, uint32_t cmt, uint32_t maskt, uint32_t shiftt, uint32_t cms, uint32_t masks, uint32_t shifts) {
@@ -1243,8 +1551,10 @@ static void gfx_dp_set_tile(uint8_t fmt, uint32_t siz, uint32_t line, uint32_t t
         SUPPORT_CHECK(palette == 0); // palette should set upper 4 bits of color index in 4b mode
         rdp.texture_tile.fmt = fmt;
         rdp.texture_tile.siz = siz;
-        rdp.texture_tile.cms = cms;
-        rdp.texture_tile.cmt = cmt;
+        rdp.texture_tile.cms = s_loadtile_w ? (cms | G_TX_CLAMP) : cms;
+        rdp.texture_tile.cmt = s_loadtile_h ? (cmt | G_TX_CLAMP) : cmt;
+        rdp.texture_tile.masks = masks;
+        rdp.texture_tile.maskt = maskt;
         rdp.texture_tile.line_size_bytes = line * 8;
         rdp.textures_changed[0] = true;
         rdp.textures_changed[1] = true;
@@ -1267,21 +1577,24 @@ static void gfx_dp_set_tile_size(uint8_t tile, uint16_t uls, uint16_t ult, uint1
 }
 
 static void gfx_dp_load_tlut(uint8_t tile, uint32_t high_index) {
-    if (tile == 4) return;
-    SUPPORT_CHECK(tile == G_TX_LOADTILE || tile == 5);
-    SUPPORT_CHECK(rdp.texture_to_load.siz == G_IM_SIZ_16b);
-    rdp.palette = rdp.texture_to_load.addr;
+    (void)tile;
+    (void)high_index;
+    if (rdp.texture_to_load.addr != NULL) {
+        rdp.palette = rdp.texture_to_load.addr;
+        rdp.textures_changed[0] = true;
+        rdp.textures_changed[1] = true;
+    }
 }
 
 static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t lrs, uint32_t dxt) {
     if (tile == 1) return;
     SUPPORT_CHECK(tile == G_TX_LOADTILE || tile == 6);
-    if (tile == 6) rdp.texture_to_load.tile_number = 1;
+    if (tile == 6 && rdp.texture_tile.fmt != G_IM_FMT_CI) rdp.texture_to_load.tile_number = 1;
     SUPPORT_CHECK(uls == 0);
     SUPPORT_CHECK(ult == 0);
     
     // The lrs field rather seems to be number of pixels to load
-    uint32_t word_size_shift;
+    uint32_t word_size_shift = 0;
     switch (rdp.texture_to_load.siz) {
         case G_IM_SIZ_4b:
             word_size_shift = 0; // Or -1? It's unused in SM64 anyway.
@@ -1296,6 +1609,7 @@ static void gfx_dp_load_block(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t
             word_size_shift = 2;
             break;
     }
+    s_loadtile_w = 0; s_loadtile_h = 0;
     uint32_t size_bytes = (lrs + 1) << word_size_shift;
     rdp.loaded_texture[rdp.texture_to_load.tile_number].size_bytes = size_bytes;
     rdp.loaded_texture[rdp.texture_to_load.tile_number].addr = rdp.texture_to_load.addr;
@@ -1308,7 +1622,7 @@ static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t 
     SUPPORT_CHECK(tile == G_TX_LOADTILE || tile == 6);
     if (tile == 6) rdp.texture_to_load.tile_number = 1;
 
-    uint32_t word_size_shift;
+    uint32_t word_size_shift = 0;
     switch (rdp.texture_to_load.siz) {
         case G_IM_SIZ_4b:
             word_size_shift = 0; // Or -1? It's unused in SM64 anyway.
@@ -1324,12 +1638,32 @@ static void gfx_dp_load_tile(uint8_t tile, uint32_t uls, uint32_t ult, uint32_t 
             break;
     }
 
+    uint32_t x0 = (uls >> G_TEXTURE_IMAGE_FRAC);
+    uint32_t y0 = (ult >> G_TEXTURE_IMAGE_FRAC);
     uint32_t w_texels = (((lrs - uls) >> G_TEXTURE_IMAGE_FRAC) + 1);
     uint32_t h_texels = (((lrt - ult) >> G_TEXTURE_IMAGE_FRAC) + 1);
     uint32_t size_bytes = (w_texels * h_texels) << word_size_shift;
     rdp.loaded_texture[rdp.texture_to_load.tile_number].size_bytes = size_bytes;
 
-    rdp.loaded_texture[rdp.texture_to_load.tile_number].addr = rdp.texture_to_load.addr;
+    if (rdp.texture_to_load.addr != NULL && s_tex_img_width > w_texels && size_bytes <= 16384) {
+        static uint8_t s_tile_extract_buf[4][16384];
+        static int s_tile_buf_idx = 0;
+        uint8_t *dst = s_tile_extract_buf[s_tile_buf_idx];
+        s_tile_buf_idx = (s_tile_buf_idx + 1) & 3;
+        const uint8_t *src = (const uint8_t *)rdp.texture_to_load.addr;
+        uint32_t row_bytes = w_texels << word_size_shift;
+        uint32_t stride_bytes = s_tex_img_width << word_size_shift;
+        for (uint32_t row = 0; row < h_texels; row++) {
+            memcpy(dst + row * row_bytes, src + (y0 + row) * stride_bytes + (x0 << word_size_shift), row_bytes);
+        }
+        rdp.loaded_texture[rdp.texture_to_load.tile_number].addr = dst;
+        s_loadtile_w = w_texels;
+        s_loadtile_h = h_texels;
+        rdp.texture_tile.cms |= G_TX_CLAMP;
+        rdp.texture_tile.cmt |= G_TX_CLAMP;
+    } else {
+        rdp.loaded_texture[rdp.texture_to_load.tile_number].addr = rdp.texture_to_load.addr;
+    }
     rdp.texture_tile.uls = uls;
     rdp.texture_tile.ult = ult;
     rdp.texture_tile.lrs = lrs;
@@ -1354,6 +1688,10 @@ static uint8_t color_comb_component(uint32_t v) {
             return CC_TEXEL0A;
         case G_CCMUX_LOD_FRACTION:
             return CC_LOD;
+        case 6: // G_CCMUX_1 / G_ACMUX_1
+            return CC_1;
+        case 11: // G_CCMUX_SHADE_ALPHA
+            return CC_SHADE_ALPHA;
         default:
             return CC_0;
     }
@@ -1361,27 +1699,59 @@ static uint8_t color_comb_component(uint32_t v) {
 
 static inline uint32_t color_comb(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
     return color_comb_component(a) |
-           (color_comb_component(b) << 3) |
-           (color_comb_component(c) << 6) |
-           (color_comb_component(d) << 9);
+           (color_comb_component(b) << 4) |
+           (color_comb_component(c) << 8) |
+           (color_comb_component(d) << 12);
+}
+
+static uint8_t alpha_comb_component(uint32_t v) {
+    switch (v) {
+        case 1: // G_ACMUX_TEXEL0
+            return CC_TEXEL0A;
+        case 2: // G_ACMUX_TEXEL1
+            return CC_TEXEL1;
+        case 3: // G_ACMUX_PRIMITIVE
+            return CC_PRIM;
+        case 4: // G_ACMUX_SHADE
+            return CC_SHADE_ALPHA;
+        case 5: // G_ACMUX_ENVIRONMENT
+            return CC_ENV;
+        case 6: // G_ACMUX_1
+            return CC_1;
+        default:
+            return CC_0;
+    }
+}
+
+static inline uint32_t alpha_comb(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+    return alpha_comb_component(a) |
+           (alpha_comb_component(b) << 4) |
+           (alpha_comb_component(c) << 8) |
+           (alpha_comb_component(d) << 12);
 }
 
 static void gfx_dp_set_combine_mode(uint32_t rgb, uint32_t alpha) {
-    rdp.combine_mode = rgb | (alpha << 12);
+    rdp.combine_mode = (uint64_t)rgb | ((uint64_t)alpha << 16);
 }
 
 static void gfx_dp_set_env_color(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    rdp.env_color.r = r;
-    rdp.env_color.g = g;
-    rdp.env_color.b = b;
-    rdp.env_color.a = a;
+    if (rdp.env_color.r != r || rdp.env_color.g != g || rdp.env_color.b != b || rdp.env_color.a != a) {
+        gfx_flush();
+        rdp.env_color.r = r;
+        rdp.env_color.g = g;
+        rdp.env_color.b = b;
+        rdp.env_color.a = a;
+    }
 }
 
 static void gfx_dp_set_prim_color(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    rdp.prim_color.r = r;
-    rdp.prim_color.g = g;
-    rdp.prim_color.b = b;
-    rdp.prim_color.a = a;
+    if (rdp.prim_color.r != r || rdp.prim_color.g != g || rdp.prim_color.b != b || rdp.prim_color.a != a) {
+        gfx_flush();
+        rdp.prim_color.r = r;
+        rdp.prim_color.g = g;
+        rdp.prim_color.b = b;
+        rdp.prim_color.a = a;
+    }
 }
 
 static void gfx_dp_set_fog_color(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
@@ -1564,6 +1934,7 @@ static void gfx_sp_set_other_mode(uint32_t shift, uint32_t num_bits, uint64_t mo
 }
 
 extern void *segmented_to_virtual(const void *addr);
+extern uintptr_t set_segment_base_addr(int segment, void *addr);
 static inline void *seg_addr(uintptr_t w1) {
     if (w1 == 0) return NULL;
     return segmented_to_virtual((const void *) w1);
@@ -1576,7 +1947,13 @@ static void gfx_run_dl(Gfx* cmd) {
     int dummy = 0;
     for (;;) {
         uint32_t opcode = cmd->words.w0 >> 24;
-        if (g_dbg_frame == 15 && g_dbg_vtx > 0 && g_dbg_tri < 25) {
+        static int g_dl_dbg_cnt = 0;
+        if (g_dbg_frame == 30 && g_dl_dbg_cnt < 40 && (opcode == 0xDE || opcode == 0xDF || opcode == 0x01 || opcode == 0x05 || opcode == 0x06 || opcode == 0xDA)) {
+            g_dl_dbg_cnt++;
+            FILE *fd = fopen("dl30.txt", "a");
+            if (fd) { fprintf(fd, "OP 0x%02X w0=0x%08X w1=0x%llX\n", opcode, cmd->words.w0, (unsigned long long)cmd->words.w1); fclose(fd); }
+        }
+        if (g_dbg_frame == 30 && g_dbg_vtx > 0 && g_dbg_tri < 25) {
             static int op_cnt = 0;
             if (op_cnt++ < 60) {
                 FILE *f3 = fopen("gfx_ops.txt", "a");
@@ -1589,23 +1966,28 @@ static void gfx_run_dl(Gfx* cmd) {
             // RSP commands:
             case G_MTX:
 #ifdef F3DEX_GBI_3
-                gfx_sp_matrix(C0(0, 8) ^ G_MTX_PUSH ^ G_MTX_LOAD, (const int32_t *) seg_addr(cmd->words.w1));
+                gfx_sp_matrix(C0(0, 8), (const int32_t *) seg_addr(cmd->words.w1));
 #elif defined(F3DEX_GBI_2)
-                gfx_sp_matrix(C0(0, 8) ^ G_MTX_PUSH, (const int32_t *) seg_addr(cmd->words.w1));
+                gfx_sp_matrix(C0(0, 8), (const int32_t *) seg_addr(cmd->words.w1));
 #else
                 gfx_sp_matrix(C0(16, 8), (const int32_t *) seg_addr(cmd->words.w1));
 #endif
                 break;
             case (uint8_t)G_POPMTX:
 #ifdef F3DEX_GBI_2
-                gfx_sp_pop_matrix(cmd->words.w1 / 64);
+                {
+                    uint32_t pop_n = (cmd->words.w1 != 0) ? (cmd->words.w1 / 64) : (C0(0, 16) / 64);
+                    uint8_t pop_mtx = (cmd->words.w1 != 0) ? C0(0, 8) : C0(16, 8);
+                    if (pop_n < 1) pop_n = 1;
+                    gfx_sp_pop_matrix_stack(pop_mtx, pop_n);
+                }
 #else
                 gfx_sp_pop_matrix(1);
 #endif
                 break;
             case G_MOVEMEM:
 #ifdef F3DEX_GBI_2
-                gfx_sp_movemem(C0(0, 8), C0(8, 8) * 8, seg_addr(cmd->words.w1));
+                gfx_sp_movemem(C0(0, 8), ((C0(16, 8) >> 3) + 1) * 8, C0(8, 8) * 8, seg_addr(cmd->words.w1));
 #else
                 gfx_sp_movemem(C0(16, 8), 0, seg_addr(cmd->words.w1));
 #endif
@@ -1665,12 +2047,55 @@ static void gfx_run_dl(Gfx* cmd) {
                 gfx_sp_tri1(C1(16, 8) / 10, C1(8, 8) / 10, C1(0, 8) / 10);
 #endif
                 break;
-#if defined(F3DEX_GBI) || defined(F3DLP_GBI)
             case (uint8_t)G_TRI2:
+            case (uint8_t)G_QUAD:
                 gfx_sp_tri1(C0(16, 8) / 2, C0(8, 8) / 2, C0(0, 8) / 2);
                 gfx_sp_tri1(C1(16, 8) / 2, C1(8, 8) / 2, C1(0, 8) / 2);
                 break;
-#endif
+            case (uint8_t)G_TRISNAKE: {
+                uint8_t raw0 = C0(0, 8);
+                uint8_t A = (raw0 & 0x7E) / 2;
+                uint8_t B = C0(8, 8) / 2;
+                uint8_t C = C0(16, 8) / 2;
+                bool last = (raw0 & 0x80) != 0;
+                gfx_sp_tri1(A, B, C);
+                for (int sh = 24; sh >= 0; sh -= 8) {
+                    if (last) break;
+                    uint8_t raw = (cmd->words.w1 >> sh) & 0xFF;
+                    if (raw == 0 || (raw & 0xFE) == 0x80) break;
+                    if ((raw & 1) == 0) B = A; else C = A;
+                    A = (raw & 0x7E) / 2;
+                    last = (raw & 0x80) != 0;
+                    gfx_sp_tri1(A, B, C);
+                }
+                break;
+            }
+            case (uint8_t)G_LIGHTTORDP: {
+                uint8_t l_from_end = C0(8, 8) / 0x10;
+                uint8_t alpha = C0(0, 8);
+                int idx = (int)rsp.current_num_lights - 1 - (int)l_from_end;
+                if (idx < 0) idx = 0;
+                uint8_t r = 255, gr = 255, b = 255;
+                if (idx >= 0 && idx <= MAX_LIGHTS) {
+                    r = rsp.current_lights[idx].col[0];
+                    gr = rsp.current_lights[idx].col[1];
+                    b = rsp.current_lights[idx].col[2];
+                }
+                uint8_t rdp_op = (cmd->words.w1 >> 24) & 0xFF;
+                if (rdp_op == (uint8_t)G_SETPRIMCOLOR) {
+                    gfx_dp_set_prim_color(r, gr, b, alpha);
+                } else if (rdp_op == (uint8_t)G_SETENVCOLOR) {
+                    gfx_dp_set_env_color(r, gr, b, alpha);
+                } else if (rdp_op == (uint8_t)G_SETFOGCOLOR) {
+                    gfx_dp_set_fog_color(r, gr, b, alpha);
+                }
+                break;
+            }
+            case (uint8_t)G_RELSEGMENT: {
+                uint8_t seg = (C0(0, 12) / 4) & 0x0F;
+                set_segment_base_addr(seg, seg_addr(cmd->words.w1));
+                break;
+            }
             case (uint8_t)G_SETOTHERMODE_L:
 #ifdef F3DEX_GBI_2
                 gfx_sp_set_other_mode(31 - C0(8, 8) - C0(0, 8), C0(0, 8) + 1, cmd->words.w1);
@@ -1714,15 +2139,57 @@ static void gfx_run_dl(Gfx* cmd) {
             case G_SETFOGCOLOR:
                 gfx_dp_set_fog_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
                 break;
+            case G_SETPRIMDEPTH:
+                break;
             case G_SETFILLCOLOR:
                 gfx_dp_set_fill_color(cmd->words.w1);
                 break;
             case G_SETCOMBINE: {
-                uint32_t rgb0 = color_comb(C0(20, 4), C1(28, 4), C0(15, 5), C1(15, 3));
-                uint32_t rgb1 = color_comb(C0(5, 4), C1(24, 4), C0(0, 5), C1(6, 3));
-                uint32_t alp0 = color_comb(C0(12, 3), C1(12, 3), C0(9, 3), C1(9, 3));
-                uint32_t alp1 = color_comb(C1(21, 3), C1(3, 3), C1(18, 3), C1(0, 3));
-                gfx_dp_set_combine_mode(rgb0 ? rgb0 : rgb1, alp0 ? alp0 : alp1);
+                uint32_t a0 = C0(20, 4), b0 = C1(28, 4), c0 = C0(15, 5), d0 = C1(15, 3);
+                uint32_t a1 = C0(5, 4),  b1 = C1(24, 4), c1 = C0(0, 5),  d1 = C1(6, 3);
+                uint32_t Aa0 = C0(12, 3), Ab0 = C1(12, 3), Ac0 = C0(9, 3), Ad0 = C1(9, 3);
+                uint32_t Aa1 = C1(21, 3), Ab1 = C1(3, 3),  Ac1 = C1(18, 3), Ad1 = C1(0, 3);
+                bool is_2cyc = (a0 != a1 || b0 != b1 || c0 != c1 || d0 != d1 ||
+                                Aa0 != Aa1 || Ab0 != Ab1 || Ac0 != Ac1 || Ad0 != Ad1);
+                s_double_texel0_shade = false;
+                uint32_t rgb_final = color_comb(a0, b0, c0, d0);
+                uint32_t alp_final = alpha_comb(Aa0, Ab0, Ac0, Ad0);
+                if (is_2cyc) {
+                    s_cycle2_mult_shade = (a1 == 0 && b1 == 15 && c1 == 4 && d1 == 7);
+                    s_texel_mult_sa_shade = ((a0 == 1 || a0 == 4) && b0 == 15 && c0 == 11 && d0 == 7 && a1 == 0 && b1 == 15 && (c1 == 4 || c1 == 2) && d1 == 7);
+                    s_mix_cycle2_shade = (a0 == 1 && b0 == 3 && c0 == 11 && d0 == 3 && a1 == 0 && b1 == 15 && c1 == 4 && d1 == 7);
+                    if (c0 == 11 && b0 == 15 && (a0 == 1 || a0 == 4)) {
+                        if (a1 == 0 && c1 == 2) {
+                            rgb_final = color_comb(1, 15, 11, 7);
+                        } else {
+                            rgb_final = color_comb(a0, b0, 11, d0);
+                        }
+                    } else if (c0 == 11 && b0 == 15 && a0 == 3) {
+                        rgb_final = color_comb(3, 15, 11, 7);
+                    } else if (a0 == 15 && b0 == 15 && c0 == 31) {
+                        // Cycle 0 is pass-through (0,0,0,D0): substitute COMBINED (0) in cycle 1 with D0
+                        if (a1 == 0) a1 = d0;
+                        if (b1 == 0) b1 = d0;
+                        if (c1 == 0) c1 = d0;
+                        if (d1 == 0) d1 = d0;
+                        rgb_final = color_comb(a1, b1, c1, d1);
+                    } else if (d1 == 0 && (a1 == 2 || a1 == 3 || a1 == 15)) {
+                        s_double_texel0_shade = (a0 == 1 && b0 == 15 && c0 == 4 && d0 == 7 && a1 == 2 && b1 == 15 && c1 == 4 && d1 == 0);
+                        rgb_final = color_comb(a0, b0, c0, d0);
+                    } else if (a1 == 0 && b1 == 15 && d1 == 7 && b0 == 15 && d0 == 7) {
+                        rgb_final = color_comb(a0, 15, (c1 == 2) ? c0 : c1, 7);
+                    }
+                    if (Aa0 == 7 && Ab0 == 7 && Ac0 == 7) {
+                        if (Aa1 == 0) Aa1 = Ad0;
+                        if (Ab1 == 0) Ab1 = Ad0;
+                        if (Ac1 == 0) Ac1 = Ad0;
+                        if (Ad1 == 0) Ad1 = Ad0;
+                        alp_final = alpha_comb(Aa1, Ab1, Ac1, Ad1);
+                    } else if (Aa1 == 7 && Ab1 == 7 && Ac1 == 7 && Ad1 != 0) {
+                        alp_final = color_comb(7, 7, 7, Ad1);
+                    }
+                }
+                gfx_dp_set_combine_mode(rgb_final, alp_final);
                 break;
             }
             // G_SETPRIMCOLOR, G_CCMUX_PRIMITIVE, G_ACMUX_PRIMITIVE, is used by Goddard
@@ -1860,7 +2327,9 @@ void gfx_start_frame(void) {
     gfx_current_dimensions.aspect_ratio = (float)gfx_current_dimensions.width / (float)gfx_current_dimensions.height;
 }
 
+static int g_dl_dbg_cnt = 0;
 void gfx_run(Gfx *commands) {
+    g_dl_dbg_cnt = 0;
     g_dbg_frame++;
     AddVectoredExceptionHandler(1, crash_handler);
     gfx_sp_reset();

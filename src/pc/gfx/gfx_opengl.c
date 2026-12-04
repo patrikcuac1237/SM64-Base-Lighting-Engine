@@ -60,6 +60,7 @@ struct GLTexture {
     GLuint gltex;
     GLfloat size[2];
     bool filter;
+    uint32_t cms, cmt;
 };
 
 static struct ShaderProgram shader_program_pool[64];
@@ -100,6 +101,8 @@ static inline void gfx_opengl_set_texture_uniforms(struct ShaderProgram *prg, co
     if (prg->used_textures[tile] && opengl_tex[tile]) {
         glUniform2f(prg->uniform_locations[tile*2 + 0], opengl_tex[tile]->size[0], opengl_tex[tile]->size[1]);
         glUniform1i(prg->uniform_locations[tile*2 + 1], opengl_tex[tile]->filter);
+        GLint wloc = glGetUniformLocation(prg->opengl_program_id, tile == 0 ? "uTex0Wrap" : "uTex1Wrap");
+        if (wloc >= 0) glUniform2f(wloc, (float)opengl_tex[tile]->cms, (float)opengl_tex[tile]->cmt);
     }
 }
 
@@ -237,6 +240,7 @@ static struct ShaderProgram *gfx_opengl_create_and_load_new_shader(uint32_t shad
     bool do_single[2] = { c[0][2] == 0, c[1][2] == 0 };
     bool do_multiply[2] = { c[0][1] == 0 && c[0][3] == 0, c[1][1] == 0 && c[1][3] == 0 };
     bool do_mix[2] = { c[0][1] == c[0][3], c[1][1] == c[1][3] };
+    if ((shader_id & (1U << 30)) && num_inputs < 3) num_inputs = 3;
     bool color_alpha_same = (shader_id & 0xfff) == ((shader_id >> 12) & 0xfff);
 
     char vs_buf[1024];
@@ -301,11 +305,13 @@ static struct ShaderProgram *gfx_opengl_create_and_load_new_shader(uint32_t shad
         append_line(fs_buf, &fs_len, "uniform sampler2D uTex0;");
         append_line(fs_buf, &fs_len, "uniform vec2 uTex0Size;");
         append_line(fs_buf, &fs_len, "uniform bool uTex0Filter;");
+        append_line(fs_buf, &fs_len, "uniform vec2 uTex0Wrap;");
     }
     if (used_textures[1]) {
         append_line(fs_buf, &fs_len, "uniform sampler2D uTex1;");
         append_line(fs_buf, &fs_len, "uniform vec2 uTex1Size;");
         append_line(fs_buf, &fs_len, "uniform bool uTex1Filter;");
+        append_line(fs_buf, &fs_len, "uniform vec2 uTex1Wrap;");
     }
 
     // 3 point texture filtering
@@ -323,15 +329,17 @@ static struct ShaderProgram *gfx_opengl_create_and_load_new_shader(uint32_t shad
             append_line(fs_buf, &fs_len, "  vec4 c2 = TEX_OFFSET(vec2(offset.x, offset.y - sign(offset.y)));");
             append_line(fs_buf, &fs_len, "  return c0 + abs(offset.x)*(c1-c0) + abs(offset.y)*(c2-c0);");
             append_line(fs_buf, &fs_len, "}");
-            append_line(fs_buf, &fs_len, "vec4 sampleTex(in sampler2D tex, in vec2 uv, in vec2 texSize, in bool dofilter) {");
-            append_line(fs_buf, &fs_len, "if (dofilter)");
-            append_line(fs_buf, &fs_len, "return filter3point(tex, uv, texSize);");
-            append_line(fs_buf, &fs_len, "else");
-            append_line(fs_buf, &fs_len, "return texture2D(tex, uv);");
+            append_line(fs_buf, &fs_len, "vec4 sampleTex(in sampler2D tex, in vec2 uv, in vec2 texSize, in bool dofilter, in vec2 wrapMode) {");
+            append_line(fs_buf, &fs_len, "  if (wrapMode.x > 2.5) uv.x = clamp(uv.x, 0.002, 1.998);");
+            append_line(fs_buf, &fs_len, "  if (wrapMode.y > 2.5) uv.y = clamp(uv.y, 0.002, 1.998);");
+            append_line(fs_buf, &fs_len, "  if (dofilter) return filter3point(tex, uv, texSize);");
+            append_line(fs_buf, &fs_len, "  return texture2D(tex, uv);");
             append_line(fs_buf, &fs_len, "}");
         } else {
-            append_line(fs_buf, &fs_len, "vec4 sampleTex(in sampler2D tex, in vec2 uv, in vec2 texSize, in bool dofilter) {");
-            append_line(fs_buf, &fs_len, "return texture2D(tex, uv);");
+            append_line(fs_buf, &fs_len, "vec4 sampleTex(in sampler2D tex, in vec2 uv, in vec2 texSize, in bool dofilter, in vec2 wrapMode) {");
+            append_line(fs_buf, &fs_len, "  if (wrapMode.x > 2.5) uv.x = clamp(uv.x, 0.002, 1.998);");
+            append_line(fs_buf, &fs_len, "  if (wrapMode.y > 2.5) uv.y = clamp(uv.y, 0.002, 1.998);");
+            append_line(fs_buf, &fs_len, "  return texture2D(tex, uv);");
             append_line(fs_buf, &fs_len, "}");
         }
     }
@@ -348,10 +356,10 @@ static struct ShaderProgram *gfx_opengl_create_and_load_new_shader(uint32_t shad
     append_line(fs_buf, &fs_len, "void main() {");
 
     if (used_textures[0]) {
-        append_line(fs_buf, &fs_len, "vec4 texVal0 = sampleTex(uTex0, vTexCoord, uTex0Size, uTex0Filter);");
+        append_line(fs_buf, &fs_len, "vec4 texVal0 = sampleTex(uTex0, vTexCoord, uTex0Size, uTex0Filter, uTex0Wrap);");
     }
     if (used_textures[1]) {
-        append_line(fs_buf, &fs_len, "vec4 texVal1 = sampleTex(uTex1, vTexCoord, uTex1Size, uTex1Filter);");
+        append_line(fs_buf, &fs_len, "vec4 texVal1 = sampleTex(uTex1, vTexCoord, uTex1Size, uTex1Filter, uTex1Wrap);");
     }
 
     append_str(fs_buf, &fs_len, opt_alpha ? "vec4 texel = " : "vec3 texel = ");
@@ -365,6 +373,13 @@ static struct ShaderProgram *gfx_opengl_create_and_load_new_shader(uint32_t shad
         append_formula(fs_buf, &fs_len, c, do_single[0], do_multiply[0], do_mix[0], opt_alpha, false, opt_alpha);
     }
     append_line(fs_buf, &fs_len, ";");
+    if (shader_id & (1U << 28)) {
+        append_line(fs_buf, &fs_len, "texel.rgb = min(vec3(1.0), texel.rgb * 2.0);");
+    }
+    if (shader_id & (1U << 30)) {
+        append_line(fs_buf, &fs_len, "texel.rgb *= vInput3.rgb;");
+    }
+
 
     if (opt_texture_edge && opt_alpha) {
         append_line(fs_buf, &fs_len, "if (texel.a > 0.3) texel.a = 1.0; else discard;");
@@ -378,7 +393,7 @@ static struct ShaderProgram *gfx_opengl_create_and_load_new_shader(uint32_t shad
         }
     }
 
-    if (opt_alpha && opt_noise) 
+    if (0 && opt_alpha && opt_noise) 
         append_line(fs_buf, &fs_len, "texel.a *= floor(random(floor(vec3(gl_FragCoord.xy, frame_count))) + 0.5);");
 
     if (opt_alpha) {
@@ -531,16 +546,33 @@ static void gfx_opengl_select_texture(int tile, GLuint texture_id) {
 }
 
 static void gfx_opengl_upload_texture(const uint8_t *rgba32_buf, int width, int height) {
+    static int tcnt = 0;
+    if (tcnt < 15) {
+        tcnt++;
+        FILE *ft = fopen("tex_dbg.txt", "a");
+        if (ft) {
+            fprintf(ft, "TEX w=%d h=%d px0=(%u,%u,%u,%u)\n", width, height,
+                rgba32_buf ? rgba32_buf[0] : 0, rgba32_buf ? rgba32_buf[1] : 0,
+                rgba32_buf ? rgba32_buf[2] : 0, rgba32_buf ? rgba32_buf[3] : 0);
+            fclose(ft);
+        }
+    }
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba32_buf);
     opengl_tex[opengl_curtex]->size[0] = width;
     opengl_tex[opengl_curtex]->size[1] = height;
 }
 
+#ifndef GL_MIRROR_CLAMP_TO_EDGE
+#define GL_MIRROR_CLAMP_TO_EDGE 0x8743
+#endif
 static uint32_t gfx_cm_to_opengl(uint32_t val) {
+    if (val & G_TX_MIRROR) {
+        return GL_MIRRORED_REPEAT;
+    }
     if (val & G_TX_CLAMP) {
         return GL_CLAMP_TO_EDGE;
     }
-    return (val & G_TX_MIRROR) ? GL_MIRRORED_REPEAT : GL_REPEAT;
+    return GL_REPEAT;
 }
 
 static void gfx_opengl_set_sampler_parameters(int tile, bool linear_filter, uint32_t cms, uint32_t cmt) {
@@ -553,7 +585,11 @@ static void gfx_opengl_set_sampler_parameters(int tile, bool linear_filter, uint
     opengl_curtex = tile;
     if (opengl_tex[tile]) {
         opengl_tex[tile]->filter = linear_filter;
-        gfx_opengl_set_texture_uniforms(opengl_prg, tile);
+        opengl_tex[tile]->cms = cms;
+        opengl_tex[tile]->cmt = cmt;
+        if (opengl_prg != NULL) {
+            gfx_opengl_set_texture_uniforms(opengl_prg, tile);
+        }
     }
 }
 
@@ -596,6 +632,15 @@ static void gfx_opengl_set_use_alpha(bool use_alpha) {
 }
 
 static void gfx_opengl_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t buf_vbo_num_tris) {
+    if (frame_count == 30 || frame_count == 31) {
+        FILE *f = fopen("gl_dbg.txt", "a");
+        if (f) {
+            fprintf(f, "F=%u tris=%zu sh=0x%08X v0=(%f,%f,%f,%f)\n",
+                frame_count, buf_vbo_num_tris, opengl_prg ? opengl_prg->shader_id : 0,
+                buf_vbo[0], buf_vbo[1], buf_vbo[2], buf_vbo[3]);
+            fclose(f);
+        }
+    }
     //printf("flushing %d tris\n", buf_vbo_num_tris);
     glBufferData(GL_ARRAY_BUFFER, sizeof(float) * buf_vbo_len, buf_vbo, GL_STREAM_DRAW);
     glDrawArrays(GL_TRIANGLES, 0, 3 * buf_vbo_num_tris);

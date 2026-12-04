@@ -23,22 +23,7 @@ void guMtxIdentF(float mf[4][4]) {
     }
 }
 
-void guMtxF2L(float mf[4][4], Mtx *m) {
-    int i, j;
-    s32 e1, e2;
-    s32 ai, af;
-
-    for (i = 0; i < 4; i++) {
-        for (j = 0; j < 2; j++) {
-            e1 = (s32)(mf[i][j * 2] * 65536.0f);
-            e2 = (s32)(mf[i][j * 2 + 1] * 65536.0f);
-            ai = (e1 & 0xFFFF0000) | ((e2 >> 16) & 0xFFFF);
-            af = ((e1 << 16) & 0xFFFF0000) | (e2 & 0xFFFF);
-            m->m[0][i * 2 + j] = ai;
-            m->m[2][i * 2 + j] = af;
-        }
-    }
-}
+void guMtxF2L(float mf[4][4], Mtx *m) { s16 *sa=(s16*)m; u16 *ua=(u16*)m; for(int i=0;i<4;i++) for(int j=0;j<4;j++){ s32 e=(s32)(mf[i][j]*65536.0f); sa[i*4+j]=(s16)(e>>16); ua[16+i*4+j]=(u16)(e&0xFFFF); } }
 
 void guMtxL2F(float mf[4][4], Mtx *m) {
     int i, j;

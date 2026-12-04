@@ -12,7 +12,9 @@ enum {
     CC_SHADE,
     CC_ENV,
     CC_TEXEL0A,
-    CC_LOD
+    CC_LOD,
+    CC_1,
+    CC_SHADE_ALPHA
 };
 
 enum {
