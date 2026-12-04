@@ -1,3 +1,4 @@
+#include "config/config_world.h"
 #define F3DEX_GBI_2 1
 #include <stdint.h>
 #include <stdio.h>
@@ -888,6 +889,7 @@ static void gfx_sp_pop_matrix_stack(uint8_t mtx_type, uint32_t count) {
         } else {
             if (rsp.modelview_matrix_stack_size > 1) {
                 --rsp.modelview_matrix_stack_size;
+                rsp.lights_changed = 1;
             }
         }
         if (rsp.modelview_matrix_stack_size > 0) {
@@ -965,6 +967,7 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
             int r = rsp.current_lights[rsp.current_num_lights - 1].col[0] * ao_amb;
             int g = rsp.current_lights[rsp.current_num_lights - 1].col[1] * ao_amb;
             int b = rsp.current_lights[rsp.current_num_lights - 1].col[2] * ao_amb;
+            int r_pt = 0, g_pt = 0, b_pt = 0;
             
             int8_t nx = vn->n[0], ny = vn->n[1], nz = vn->n[2];
             if (rsp.geometry_mode & G_PACKED_NORMALS) {
@@ -988,13 +991,16 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
             float vx = v->ob[0]*mv[0][0] + v->ob[1]*mv[1][0] + v->ob[2]*mv[2][0] + mv[3][0];
             float vy = v->ob[0]*mv[0][1] + v->ob[1]*mv[1][1] + v->ob[2]*mv[2][1] + mv[3][1];
             float vz = v->ob[0]*mv[0][2] + v->ob[1]*mv[1][2] + v->ob[2]*mv[2][2] + mv[3][2];
+            float mv_row_len = sqrtf(mv[0][0]*mv[0][0] + mv[0][1]*mv[0][1] + mv[0][2]*mv[0][2]);
+            float v_pl_scale = (mv_row_len > 0.75f && WORLD_SCALE > 1) ? (1.0f / (float)WORLD_SCALE) : 1.0f;
+            float vxp = vx * v_pl_scale, vyp = vy * v_pl_scale, vzp = vz * v_pl_scale;
             for (int i = 0; i < rsp.current_num_lights - 1; i++) {
                 const Light_t *lt = &rsp.current_lights[i];
-                if (rsp.point_lights_enabled && lt->type > 0) {
-                    const PointLight_t *pl = (const PointLight_t *)lt;
-                    float dx = (pl->pos[0]*vw[0][0] + pl->pos[1]*vw[1][0] + pl->pos[2]*vw[2][0] + vw[3][0]) - vx;
-                    float dy = (pl->pos[0]*vw[0][1] + pl->pos[1]*vw[1][1] + pl->pos[2]*vw[2][1] + vw[3][1]) - vy;
-                    float dz = (pl->pos[0]*vw[0][2] + pl->pos[1]*vw[1][2] + pl->pos[2]*vw[2][2] + vw[3][2]) - vz;
+                const PointLight_t *pl = (const PointLight_t *)lt;
+                if (pl->kc > 0) {
+                    float dx = (float)pl->pos[0] - vxp;
+                    float dy = (float)pl->pos[1] - vyp;
+                    float dz = (float)pl->pos[2] - vzp;
                     float dist = sqrtf(dx*dx + dy*dy + dz*dz);
                     if (dist > 0.001f) {
                         float mx = dx*mv[0][0] + dy*mv[0][1] + dz*mv[0][2];
@@ -1003,12 +1009,14 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
                         float mlen = sqrtf(mx*mx + my*my + mz*mz);
                         float ndotl = (mlen > 0.001f) ? ((nx*mx + ny*my + nz*mz) / (127.0f * mlen)) : 0.0f;
                         if (ndotl > 0.0f) {
+                            float d_rsp = dist / 18.0f;
                             float kq_f = (pl->kq == 0) ? 0.0f : ((((pl->kq & 0x1F) + 32) * 256.0f) * (float)(1 << (pl->kq >> 5))) / 16777216.0f;
-                            float den = (pl->kc / 256.0f) + (pl->kl / 65536.0f) * dist + kq_f * dist * dist;
+                            float den = (pl->kc / 24.0f) + (pl->kl / 256.0f) * d_rsp + kq_f * d_rsp * d_rsp;
                             float att = (den > 0.0f) ? (1.0f / den) : 1.0f; if (att > 1.0f) att = 1.0f;
-                            r += ndotl * att * ao_pt * pl->col[0];
-                            g += ndotl * att * ao_pt * pl->col[1];
-                            b += ndotl * att * ao_pt * pl->col[2];
+                            float ndotl_f3d = ndotl * 1.35f; if (ndotl_f3d > 1.0f) ndotl_f3d = 1.0f;
+                            r_pt += ndotl_f3d * att * ao_pt * pl->col[0];
+                            g_pt += ndotl_f3d * att * ao_pt * pl->col[1];
+                            b_pt += ndotl_f3d * att * ao_pt * pl->col[2];
                         }
                     }
                 } else {
@@ -1022,15 +1030,18 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx *verti
             }
 
             
-            if (r == 0 && g == 0 && b == 0) { r = 255; g = 255; b = 255; }
-            if (r > 255) r = 255;
-            if (g > 255) g = 255;
-            if (b > 255) b = 255;
+            if (r == 0 && g == 0 && b == 0 && r_pt == 0 && g_pt == 0 && b_pt == 0) { r = 255; g = 255; b = 255; }
             if (rsp.geometry_mode & G_PACKED_NORMALS) {
                 r = (r * v->cn[0]) / 255;
                 g = (g * v->cn[1]) / 255;
                 b = (b * v->cn[2]) / 255;
             }
+            r += r_pt;
+            g += g_pt;
+            b += b_pt;
+            if (r > 255) r = 255;
+            if (g > 255) g = 255;
+            if (b > 255) b = 255;
             d->color.r = r;
             d->color.g = g;
             d->color.b = b;
